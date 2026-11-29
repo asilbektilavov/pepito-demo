@@ -9,7 +9,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--accent:#ffcc33}
-html,body{height:100%;overflow:hidden;background:#000;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#000;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 .hide{opacity:0!important;pointer-events:none!important}
 .gone{display:none!important}
@@ -17,7 +17,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 .stats{display:flex;gap:8px}
 .stat{background:rgba(0,0,0,.32);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:7px 12px;font-variant-numeric:tabular-nums;min-width:86px}
 .stat small{display:block;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;opacity:.7}
-.stat b{font-size:19px;font-weight:700;letter-spacing:.3px}
+.stat b{font-size:19px;font-weight:700;letter-spacing:.3px;white-space:nowrap}
 .btns{display:flex;gap:8px;pointer-events:auto}
 .ib{height:40px;min-width:40px;padding:0 12px;border-radius:20px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font:600 13px/1 inherit;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
 .ib:active{transform:scale(.96)}
@@ -30,7 +30,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 #feature{position:fixed;left:50%;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 56px);transform:translateX(-50%);width:min(560px,calc(100vw - 32px));text-align:center;z-index:6;pointer-events:none;transition:opacity .7s,transform .7s}
 #feature div{display:inline-block;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-left:4px solid var(--accent);border-radius:12px;padding:12px 18px;font-size:clamp(16px,3.8vw,22px);font-weight:700;line-height:1.25}
 #feature.hide{transform:translateX(-50%) translateY(14px)}
-.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:10;padding:16px;transition:opacity .5s}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:10;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));transition:opacity .5s;overflow-y:auto;touch-action:pan-y}
 #start{background:radial-gradient(ellipse at center,rgba(0,0,0,.15),rgba(0,0,0,.6));cursor:pointer;flex-direction:column;text-align:center}
 #start h1{font-size:clamp(38px,10vw,104px);font-weight:900;letter-spacing:-.02em;line-height:.95;text-shadow:0 6px 40px rgba(0,0,0,.5)}
 #start p{margin-top:12px;font-size:clamp(15px,3.4vw,22px);opacity:.9;font-weight:500;max-width:640px}
@@ -38,7 +38,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 @keyframes pulse{50%{transform:scale(1.05)}}
 #end{background:rgba(0,0,0,.45)}
 .card{width:min(440px,100%);background:rgba(16,16,20,.82);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:28px 24px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.5)}
-.card h2{font-size:34px;font-weight:900;letter-spacing:-.01em}
+.card{margin:auto}
+.card h2{font-size:clamp(24px,8vw,34px);font-weight:900;letter-spacing:-.01em;line-height:1.05;overflow-wrap:anywhere}
 .card .prod{margin-top:6px;opacity:.8;font-size:16px}
 .card .price{margin:18px 0 6px;font-size:40px;font-weight:900;color:var(--accent)}
 .card .dist{opacity:.65;font-size:13px;margin-bottom:18px}
@@ -48,7 +49,21 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 .row button{flex:1;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:#fff;border-radius:12px;padding:12px;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit}
 #err{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:#111;z-index:50;font-size:16px;line-height:1.5}
 #fps{position:fixed;left:14px;bottom:14px;font:12px monospace;background:rgba(0,0,0,.5);padding:4px 8px;border-radius:6px;z-index:30}
-@media (max-width:520px){.stat{min-width:0;padding:6px 10px}.stat b{font-size:16px}.ib .lbl{display:none}.ib{padding:0 11px}}
+@media (max-width:600px){
+  .stat{min-width:0;padding:6px 10px;border-radius:10px}.stat b{font-size:16px}.stat small{font-size:9px}
+  .ib .lbl{display:none}.ib{height:38px;min-width:38px;padding:0 10px}
+}
+@media (max-width:600px) and (orientation:portrait){
+  .btns{flex-direction:column}
+  #hint{white-space:normal;text-align:center;border-radius:14px;width:max-content;line-height:1.35}
+  #feature{bottom:calc(max(22px,env(safe-area-inset-bottom)) + 74px)}
+}
+@media (max-height:500px){
+  .card{padding:16px 18px;border-radius:18px}.card .price{margin:8px 0 2px;font-size:28px}.card .dist{margin-bottom:10px}
+  .cta{padding:12px;font-size:16px}.phone{margin-top:8px}.row{margin-top:10px}.row button{padding:9px}
+  #start p{margin-top:6px}.go{margin-top:16px;padding:12px 24px;font-size:16px}
+  #feature{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 48px)}
+}
 </style>
 </head>
 <body>
@@ -113,8 +128,8 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { ret
 const IS_MOBILE = matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const LANG = get('lang', (navigator.language || 'en').slice(0, 2)) === 'ru' ? 'ru' : 'en';
 const T = {
-  en: { tap: IS_MOBILE ? 'Tap to ride' : 'Click or press any key to ride', hintD: '← → steer  ·  hold ↑ or Space to speed up', hintM: 'Tap left / right to steer  ·  hold the middle to speed up', hintT: 'Tilt to steer  ·  hold anywhere to speed up', share: 'Share My Ride', copied: 'Link copied!', dist: 'Distance', speed: 'km/h', again: 'Ride again', cta: 'Book a Test Ride', tilt: 'Tilt', title: 'ENDLESS RIDE', sub: 'An interactive 3D ride that never ends', rode: 'You rode', shareBtn: 'Share' },
-  ru: { tap: IS_MOBILE ? 'Нажми, чтобы поехать' : 'Кликни или нажми любую клавишу', hintD: '← → руль  ·  держи ↑ или Пробел — газ', hintM: 'Жми слева / справа — руль  ·  держи центр — газ', hintT: 'Наклоняй телефон — руль  ·  держи палец — газ', share: 'Поделиться', copied: 'Ссылка скопирована!', dist: 'Дистанция', speed: 'км/ч', again: 'Ещё раз', cta: 'Записаться на тест-драйв', tilt: 'Наклон', title: 'БЕСКОНЕЧНАЯ ПОЕЗДКА', sub: 'Интерактивная 3D-поездка, которая не заканчивается', rode: 'Вы проехали', shareBtn: 'Поделиться' }
+  en: { tap: IS_MOBILE ? 'Tap to ride' : 'Click or press any key to ride', hintD: '← → steer  ·  hold ↑ or Space to speed up', hintM: 'Tap left / right to steer · hold center for speed', hintT: 'Tilt to steer  ·  hold anywhere to speed up', share: 'Share My Ride', copied: 'Link copied!', dist: 'Distance', speed: 'km/h', again: 'Ride again', cta: 'Book a Test Ride', tilt: 'Tilt', title: 'ENDLESS RIDE', sub: 'An interactive 3D ride that never ends', rode: 'You rode', shareBtn: 'Share' },
+  ru: { tap: IS_MOBILE ? 'Нажми, чтобы поехать' : 'Кликни или нажми любую клавишу', hintD: '← → руль  ·  держи ↑ или Пробел — газ', hintM: 'Слева / справа — руль · центр — газ', hintT: 'Наклоняй телефон — руль  ·  держи палец — газ', share: 'Поделиться', copied: 'Ссылка скопирована!', dist: 'Дистанция', speed: 'км/ч', again: 'Ещё раз', cta: 'Записаться на тест-драйв', tilt: 'Наклон', title: 'БЕСКОНЕЧНАЯ ПОЕЗДКА', sub: 'Интерактивная 3D-поездка, которая не заканчивается', rode: 'Вы проехали', shareBtn: 'Поделиться' }
 }[LANG];
 
 const WORLD_ID = ['highlands', 'italy', 'city', 'fantasy'].includes(get('world')) ? get('world') : 'highlands';
@@ -1268,7 +1283,7 @@ async function share() {
   ui.toast(T.copied);
 }
 $('bShare').onclick = share; $('eShare').onclick = share;
-$('eAgain').onclick = () => { $('end').classList.add('hide'); ended = false; rideT = 0; nextFeature = 15; featureIdx = 0; state.dist = 0; showIntro(); };
+$('eAgain').onclick = () => { $('end').classList.add('hide'); $('hud').classList.remove('hide'); ended = false; rideT = 0; nextFeature = 15; featureIdx = 0; state.dist = 0; showIntro(); };
 let hintTimer = 0;
 function showHint() { const h = $('hint'); h.classList.remove('hide'); clearTimeout(hintTimer); hintTimer = setTimeout(() => h.classList.add('hide'), 6000); }
 function showIntro() {
@@ -1398,7 +1413,8 @@ function update(dt) {
   camLook.lerp(lookD, 1 - Math.exp(-dt * 8));
   camera.lookAt(camLook);
   camera.rotateZ(state.lean * 0.22);
-  camera.fov = 60 + sp01 * 14 + state.boost * 4;
+  const portrait = camera.aspect < 1 ? clamp((1 - camera.aspect) * 30, 0, 16) : 0;
+  camera.fov = 60 + portrait + sp01 * 14 + state.boost * 4;
   camera.updateProjectionMatrix();
   sky.position.copy(camera.position);
   fill.position.copy(camera.position).add(tmpV.set(0, 1.5, 0));
@@ -1436,7 +1452,7 @@ function update(dt) {
       if (CFG.features.length && rideT >= nextFeature) { showFeature(CFG.features[featureIdx % CFG.features.length]); featureIdx++; nextFeature += 30; }
       if (rideT >= CFG.dur) {
         ended = true; $('eDist').textContent = T.rode + ' ' + fmtDist(state.dist);
-        $('feature').classList.add('hide'); $('end').classList.remove('hide');
+        $('feature').classList.add('hide'); $('hint').classList.add('hide'); $('hud').classList.add('hide'); $('end').classList.remove('hide');
       }
     }
   }
