@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ride Studio — конструктор 3D-рекламы</title>
+<meta name="description" content="Конструктор интерактивных 3D-поездок для брендов: мотосалоны, автосалоны, турагентства, игровые студии.">
+<style>
+:root{--bg:#0d0e12;--panel:#16181e;--line:#262932;--text:#f2f3f5;--mute:#9aa0ab;--acc:#ffcc33}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--acc)}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 16px 80px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px;flex-wrap:wrap}
+.logo{font-weight:900;font-size:22px;letter-spacing:-.02em}
+.logo span{color:var(--acc)}
+.tag{color:var(--mute);font-size:14px}
+h2{font-size:18px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:400px minmax(0,1fr);gap:18px;align-items:start}
+.grid>div{min-width:0}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+label{display:block;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--mute);margin:12px 0 5px}
+input,select,textarea{width:100%;background:#0f1116;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px 12px;font:inherit}
+textarea{min-height:84px;resize:vertical}
+input[type=color]{padding:3px;height:42px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:#1f222a;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:8px 12px;font:600 13px inherit;font-family:inherit;cursor:pointer}
+.chip:hover{border-color:var(--acc)}
+.worlds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.world{border:2px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;background:#101218;text-align:left;color:var(--text);font-family:inherit}
+.world b{display:block;font-size:14px}
+.world small{color:var(--mute);font-size:12px}
+.world.on{border-color:var(--acc)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--acc);color:#111;border:0;border-radius:12px;padding:12px 16px;font:800 15px inherit;font-family:inherit;cursor:pointer;text-decoration:none}
+.btn.ghost{background:#1f222a;color:var(--text);border:1px solid var(--line)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.preview{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--line)}
+.preview iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.link{margin-top:12px;display:flex;gap:8px}
+.link input{font:12px ui-monospace,monospace}
+.note{color:var(--mute);font-size:13px;margin-top:8px}
+.sales{margin-top:18px}
+.dm{white-space:pre-wrap;background:#0f1116;border:1px solid var(--line);border-radius:12px;padding:14px;font-size:14px;margin-top:10px}
+.price{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
+@media(max-width:700px){.price{grid-template-columns:1fr}}
+.tier{background:#101218;border:1px solid var(--line);border-radius:12px;padding:14px}
+.tier b{font-size:22px;color:var(--acc);display:block}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--acc);color:#111;font-weight:800;border-radius:999px;padding:10px 18px;opacity:0;transition:opacity .3s;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><div class="logo">Ride<span>Studio</span></div><div class="tag">Интерактивные 3D-поездки в браузере → продаём бизнесам как рекламу</div></div>
+    <a class="btn ghost" href="ride.html" target="_blank" rel="noopener">▶ Открыть демо</a>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. Готовые шаблоны</h2>
+      <div class="presets" id="presets"></div>
+
+      <h2 style="margin-top:20px">2. Мир</h2>
+      <div class="worlds" id="worlds">
+        <button class="world" data-w="highlands"><b>Холмы и замок</b><small>Мотосалоны, e-bike, туризм</small></button>
+        <button class="world" data-w="italy"><b>Побережье Италии</b><small>Турагентства, отели</small></button>
+        <button class="world" data-w="city"><b>Ночной неон-город</b><small>Автосалоны, клубы, такси</small></button>
+        <button class="world" data-w="fantasy"><b>Тёмное фэнтези</b><small>Игровые студии, тизеры</small></button>
+      </div>
+
+      <h2 style="margin-top:20px">3. Бренд клиента</h2>
+      <div class="two">
+        <div><label>Транспорт</label><select id="vehicle"><option value="moto">Мотоцикл</option><option value="ebike">Электровелосипед</option><option value="car">Автомобиль</option></select></div>
+        <div><label>Язык ролика</label><select id="lang"><option value="en">English</option><option value="ru">Русский</option></select></div>
+      </div>
+      <div class="two">
+        <div><label>Цвет продукта</label><input type="color" id="color" value="#d81e1e"></div>
+        <div><label>Цвет бренда (кнопки)</label><input type="color" id="accent" value="#ffcc33"></div>
+      </div>
+      <label>Название бренда</label><input id="brand" placeholder="VELOCE MOTO" maxlength="40">
+      <label>Продукт / слоган</label><input id="product" placeholder="Veloce R1 — новый спортбайк" maxlength="80">
+      <label>Фишки продукта (по одной на строку, показываются каждые 30 сек)</label>
+      <textarea id="features" placeholder="0–100 км/ч за 3,1 сек&#10;Гарантия 3 года&#10;Рассрочка 0%"></textarea>
+      <div class="two">
+        <div><label>Цена</label><input id="price" placeholder="$12,900" maxlength="40"></div>
+        <div><label>Длительность, сек</label><input id="dur" type="number" min="20" max="1800" value="120"></div>
+      </div>
+      <label>Текст кнопки</label><input id="cta" placeholder="Book a Test Ride" maxlength="40">
+      <div class="two">
+        <div><label>Ссылка кнопки</label><input id="url" placeholder="https://… или wa.me/…"></div>
+        <div><label>Телефон</label><input id="phone" placeholder="+1 555 010 200" maxlength="30"></div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="bPreview">↻ Обновить превью</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Превью</h2>
+        <div class="preview"><iframe id="frame" title="Preview" allow="autoplay; fullscreen; clipboard-write" src="about:blank"></iframe></div>
+        <div class="link"><input id="out" readonly><button class="btn" id="bCopy">Копировать</button></div>
+        <div class="actions">
+          <a class="btn ghost" id="bOpen" href="#" target="_blank" rel="noopener">↗ Открыть на весь экран</a>
+          <button class="btn ghost" id="bDl">⬇ Скачать HTML-файл для клиента</button>
+        </div>
+        <p class="note">Ссылку можно сразу отправить клиенту как демо. HTML-файл — один файл, который клиент может залить на свой сайт (данные бренда уже внутри).</p>
+      </div>
+
+      <div class="card sales">
+        <h2>4. Продажа — сообщение для клиентов</h2>
+        <div class="two">
+          <div><label>Город</label><input id="city" placeholder="Ташкент"></div>
+          <div><label>Язык сообщения</label><select id="dmLang"><option value="ru">Русский</option><option value="en">English</option></select></div>
+        </div>
+        <div class="dm" id="dm"></div>
+        <div class="actions"><button class="btn" id="bCopyDm">Копировать сообщение</button></div>
+        <h2 style="margin-top:20px">Цены (ориентир)</h2>
+        <div class="price">
+          <div class="tier"><b>$1,500</b>Одна брендированная поездка, 2 раунда правок</div>
+          <div class="tier"><b>$2,900</b>3 мира/версии + хостинг + аналитика кликов</div>
+          <div class="tier"><b>$300/мес</b>Сезонные обновления: акции, цены, новые модели</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const PRESETS = {
+  'Мотосалон': { world: 'highlands', vehicle: 'moto', color: '#d81e1e', accent: '#ffcc33', brand: 'VELOCE MOTO', product: 'Veloce R1 — the new sport bike', features: '0–100 km/h in 3.1 s\n210 hp inline-four\n3-year warranty\n0% financing for 24 months', price: '$12,900', cta: 'Book a Test Ride', phone: '+1 555 010 200', lang: 'en' },
+  'Электровелосипеды': { world: 'highlands', vehicle: 'ebike', color: '#1fa463', accent: '#7cff6b', brand: 'VOLTA', product: 'Volta Trail — 120 km on one charge', features: '120 km range\nCharges in 3 hours\nWeighs only 19 kg\nFree delivery this month', price: '$2,490', cta: 'Book a Test Ride', phone: '+1 555 010 300', lang: 'en' },
+  'Турагентство': { world: 'italy', vehicle: 'moto', color: '#e8e2d0', accent: '#ff8a4c', brand: 'Amalfi Rides', product: '7 days on the Amalfi Coast by scooter', features: 'Positano, Ravello & Sorrento\nBoutique hotels with sea views\nScooter & guide included\nFlights from your city', price: 'from €1,290', cta: 'Book the Trip', phone: '+39 089 000 000', lang: 'en' },
+  'Автосалон': { world: 'city', vehicle: 'car', color: '#1f6bff', accent: '#22e6ff', brand: 'NEON MOTORS', product: 'Electric GT — test drive tonight', features: '0–100 km/h in 3.4 s\n580 km range\nTrade-in bonus up to $5,000\nOpen until midnight', price: '$48,900', cta: 'Book a Test Drive', phone: '+1 555 010 400', lang: 'en' },
+  'Игровая студия': { world: 'fantasy', vehicle: 'moto', color: '#7a1020', accent: '#ff4a3a', brand: 'SHADOWREALM', product: 'Ride into the dark. Coming 2027', features: 'An open world of cursed kingdoms\nRide, fight, survive\nCo-op for up to 4 players', price: 'Wishlist now', cta: 'Wishlist on Steam', url: 'https://store.steampowered.com/', lang: 'en' },
+  'Пустой (без рекламы)': { world: 'highlands', vehicle: 'moto', color: '#d81e1e', accent: '#ffcc33', brand: '', product: '', features: '', price: '', cta: '', phone: '', url: '' }
+};
+const FIELDS = ['vehicle', 'lang', 'color', 'accent', 'brand', 'product', 'features', 'price', 'dur', 'cta', 'url', 'phone'];
+let world = 'highlands';
+
+function setWorld(w) { world = w; document.querySelectorAll('.world').forEach(b => b.classList.toggle('on', b.dataset.w === w)); }
+document.querySelectorAll('.world').forEach(b => b.onclick = () => { setWorld(b.dataset.w); refresh(); });
+
+const pre = $('presets');
+for (const name in PRESETS) {
+  const b = document.createElement('button'); b.className = 'chip'; b.textContent = name;
+  b.onclick = () => { const p = PRESETS[name]; setWorld(p.world); for (const f of FIELDS) if (f !== 'dur') $(f).value = p[f] ?? ''; refresh(); };
+  pre.appendChild(b);
+}
+
+function config() {
+  const c = { world };
+  for (const f of FIELDS) {
+    let v = $(f).value.trim();
+    if (f === 'features') v = v.split('\n').map(s => s.trim()).filter(Boolean).join('|');
+    if (f === 'color' || f === 'accent') v = v.replace('#', '');
+    if (f === 'url' && v && !/^(https?:|tel:|mailto:)/i.test(v)) v = 'https://' + v;
+    if (v) c[f] = v;
+  }
+  if (c.dur === '120') delete c.dur;
+  return c;
+}
+function rideUrl(c) {
+  const base = new URL('ride.html', location.href);
+  for (const k in c) base.searchParams.set(k, c[k]);
+  return base.href;
+}
+function refresh() {
+  const url = rideUrl(config());
+  $('out').value = url; $('bOpen').href = url; $('frame').src = url;
+}
+$('bPreview').onclick = refresh;
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.opacity = 0, 1600); }
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  toast('Скопировано!');
+}
+$('bCopy').onclick = () => copy($('out').value);
+$('bDl').onclick = async () => {
+  try {
+    const src = await (await fetch('ride.html', { cache: 'no-store' })).text();
+    const cfg = JSON.stringify(config()).replace(/</g, '\\u003c');
+    const S = 'script';
+    const html = src.replace('<' + S + '>/*RIDE_CONFIG*/</' + S + '>', '<' + S + '>window.RIDE_CONFIG=' + cfg + ';</' + S + '>');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    a.download = ((config().brand || 'ride').toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '-') || 'ride') + '.html';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  } catch (e) { toast('Скачивание работает, когда сайт открыт с сервера'); }
+};
+
+const DM = {
+  ru: c => `Здравствуйте! Я делаю интерактивную 3D-рекламу, которая работает как игра прямо в браузере: человек сам едет по красивому миру на вашем ${'{продукте}'}, а в конце в один клик записывается на тест-драйв или бронирует поездку.\n\nТакую рекламу не пролистывают — в неё играют по 1–2 минуты. Подходит для сторис, сайта, QR-кода в салоне.\n\nДля бизнеса в ${c || '[город]'} делаю одну брендированную поездку за $1,500: ваш продукт, ваши цвета, цена и телефон в финале, 2 раунда правок.\n\nВот демо — откройте с телефона: ${'{ссылка}'}\n\nСделать такую под вас?`,
+  en: c => `Hi! I build interactive 3D rides that work like a game right in the browser: people ride through a beautiful world on your ${'{product}'}, then book a test ride or a trip in one tap.\n\nNobody scrolls past it — people play with it for 1–2 minutes. Works in stories, on your site, or as a QR code in your showroom.\n\nFor businesses in ${c || '[city]'} I make one branded ride for $1,500: your product, your colors, price and phone on the end screen, 2 rounds of changes.\n\nHere's a demo — open it on your phone: ${'{link}'}\n\nWant one for your brand?`
+};
+function dm() {
+  const l = $('dmLang').value, c = config();
+  let t = DM[l]($('city').value.trim());
+  const prod = l === 'ru' ? (c.vehicle === 'car' ? 'автомобиле' : c.vehicle === 'ebike' ? 'электровелосипеде' : 'мотоцикле') : (c.vehicle === 'car' ? 'car' : c.vehicle === 'ebike' ? 'e-bike' : 'motorcycle');
+  t = t.replace('{продукте}', prod).replace('{product}', prod).replace('{ссылка}', $('out').value).replace('{link}', $('out').value);
+  $('dm').textContent = t;
+}
+['city', 'dmLang'].forEach(id => $(id).addEventListener('input', dm));
+$('bCopyDm').onclick = () => { dm(); copy($('dm').textContent); };
+document.addEventListener('input', e => { if (FIELDS.includes(e.target.id)) { $('out').value = rideUrl(config()); $('bOpen').href = $('out').value; dm(); } });
+
+PRESETS['Мотосалон'] && (() => { const p = PRESETS['Мотосалон']; setWorld(p.world); for (const f of FIELDS) if (f !== 'dur') $(f).value = p[f] ?? ''; })();
+refresh(); dm();
+</script>
+</body>
+</html>
