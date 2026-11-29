@@ -72,6 +72,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 .gg.col .gi{align-items:center;text-align:center;padding:8px 2px}
 .sw{width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.45)}
 #garage .cta{margin-top:18px}
+.boost{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:78px;height:78px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-size:32px;z-index:6;touch-action:none;display:flex;align-items:center;justify-content:center;transition:transform .08s,background .08s,opacity .5s;-webkit-user-select:none;user-select:none}
+.boost.on{transform:scale(.92);background:var(--accent);color:#111;border-color:var(--accent)}
+body.touch #hint{left:max(16px,env(safe-area-inset-left));transform:none;max-width:calc(100vw - 130px);text-align:left}
+body.touch #feature{bottom:calc(max(22px,env(safe-area-inset-bottom)) + 104px)}
 #err{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:#111;z-index:50;font-size:16px;line-height:1.5}
 #fps{position:fixed;left:14px;bottom:14px;font:12px monospace;background:rgba(0,0,0,.5);padding:4px 8px;border-radius:6px;z-index:30}
 @media (max-width:600px){
@@ -111,6 +115,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 </div>
 
 <div id="hint" class="hide"></div>
+<button id="bBoost" class="boost gone hide" aria-label="Speed up">⚡</button>
 <div id="toast" class="hide"></div>
 <div id="intro" class="hide"><h1 id="iBrand"></h1><p id="iTag"></p></div>
 <div id="feature" class="hide"><div id="fText"></div></div>
@@ -183,8 +188,8 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { ret
 const IS_MOBILE = matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const LANG = get('lang', (navigator.language || 'en').slice(0, 2)) === 'ru' ? 'ru' : 'en';
 const T = {
-  en: { tap: IS_MOBILE ? 'Tap to ride' : 'Click or press any key to ride', hintD: '← → steer  ·  hold ↑ or Space to speed up', hintM: 'Tap left / right to steer · hold center for speed', hintT: 'Tilt to steer  ·  hold anywhere to speed up', share: 'Share My Ride', copied: 'Link copied!', dist: 'Distance', speed: 'km/h', again: 'Ride again', cta: 'Book a Test Ride', tilt: 'Tilt', title: 'ENDLESS RIDE', sub: 'An interactive 3D ride that never ends', rode: 'You rode', shareBtn: 'Share', play: 'Play', garage: 'Garage', best: 'Best', coins: 'Coins', crash: 'CRASH!', record: 'NEW RECORD!', total: 'Total', playAgain: 'Play again', maps: 'Maps', vehicles: 'Vehicles', colors: 'Colors', selected: '✓ Selected', owned: 'Owned', need: 'Not enough coins', close: 'Close', gsub: 'Dodge obstacles · collect coins · beat your record', shareText: 'I rode {d} in Endless Ride — can you beat it?' },
-  ru: { tap: IS_MOBILE ? 'Нажми, чтобы поехать' : 'Кликни или нажми любую клавишу', hintD: '← → руль  ·  держи ↑ или Пробел — газ', hintM: 'Слева / справа — руль · центр — газ', hintT: 'Наклоняй телефон — руль  ·  держи палец — газ', share: 'Поделиться', copied: 'Ссылка скопирована!', dist: 'Дистанция', speed: 'км/ч', again: 'Ещё раз', cta: 'Записаться на тест-драйв', tilt: 'Наклон', title: 'БЕСКОНЕЧНАЯ ПОЕЗДКА', sub: 'Интерактивная 3D-поездка, которая не заканчивается', rode: 'Вы проехали', shareBtn: 'Поделиться', play: 'Играть', garage: 'Гараж', best: 'Рекорд', coins: 'Монеты', crash: 'АВАРИЯ!', record: 'НОВЫЙ РЕКОРД!', total: 'Всего', playAgain: 'Ещё раз', maps: 'Карты', vehicles: 'Транспорт', colors: 'Цвета', selected: '✓ Выбрано', owned: 'Куплено', need: 'Не хватает монет', close: 'Закрыть', gsub: 'Объезжай препятствия · собирай монеты · ставь рекорды', shareText: 'Я проехал {d} в Endless Ride — побьёшь мой рекорд?' }
+  en: { tap: IS_MOBILE ? 'Tap to ride' : 'Click or press any key to ride', hintD: '← → steer  ·  hold ↑ or Space to speed up', hintM: 'Drag your finger left / right to steer · hold ⚡ to speed up', hintT: 'Tilt to steer · hold ⚡ or the screen to speed up', share: 'Share My Ride', copied: 'Link copied!', dist: 'Distance', speed: 'km/h', again: 'Ride again', cta: 'Book a Test Ride', tilt: 'Tilt', title: 'ENDLESS RIDE', sub: 'An interactive 3D ride that never ends', rode: 'You rode', shareBtn: 'Share', play: 'Play', garage: 'Garage', best: 'Best', coins: 'Coins', crash: 'CRASH!', record: 'NEW RECORD!', total: 'Total', playAgain: 'Play again', maps: 'Maps', vehicles: 'Vehicles', colors: 'Colors', selected: '✓ Selected', owned: 'Owned', need: 'Not enough coins', close: 'Close', gsub: 'Dodge obstacles · collect coins · beat your record', shareText: 'I rode {d} in Endless Ride — can you beat it?' },
+  ru: { tap: IS_MOBILE ? 'Нажми, чтобы поехать' : 'Кликни или нажми любую клавишу', hintD: '← → руль  ·  держи ↑ или Пробел — газ', hintM: 'Веди пальцем влево / вправо — руль · держи ⚡ — газ', hintT: 'Наклоняй телефон — руль · держи ⚡ или экран — газ', share: 'Поделиться', copied: 'Ссылка скопирована!', dist: 'Дистанция', speed: 'км/ч', again: 'Ещё раз', cta: 'Записаться на тест-драйв', tilt: 'Наклон', title: 'БЕСКОНЕЧНАЯ ПОЕЗДКА', sub: 'Интерактивная 3D-поездка, которая не заканчивается', rode: 'Вы проехали', shareBtn: 'Поделиться', play: 'Играть', garage: 'Гараж', best: 'Рекорд', coins: 'Монеты', crash: 'АВАРИЯ!', record: 'НОВЫЙ РЕКОРД!', total: 'Всего', playAgain: 'Ещё раз', maps: 'Карты', vehicles: 'Транспорт', colors: 'Цвета', selected: '✓ Выбрано', owned: 'Куплено', need: 'Не хватает монет', close: 'Закрыть', gsub: 'Объезжай препятствия · собирай монеты · ставь рекорды', shareText: 'Я проехал {d} в Endless Ride — побьёшь мой рекорд?' }
 }[LANG];
 
 /* GAME mode = no brand: coins, obstacles, record, garage. Brand links stay pure ads. */
@@ -1295,10 +1300,31 @@ addEventListener('keydown', e => {
   else if (game.overShown && !e.repeat && ['Enter', 'Space', 'ArrowUp'].includes(e.code) && game.crashT > 1.6) restart();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; pointers.clear(); });
-canvas.addEventListener('pointerdown', e => { pointers.set(e.pointerId, e.clientX); canvas.setPointerCapture?.(e.pointerId); });
-canvas.addEventListener('pointermove', e => { if (pointers.has(e.pointerId)) pointers.set(e.pointerId, e.clientX); });
-const pUp = e => pointers.delete(e.pointerId);
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; pointers.clear(); drag.id = null; boostHeld = false; });
+/* Drag-to-steer: the vehicle follows how far the finger moved since it touched the screen. */
+const drag = { id: null, x0: 0, off0: 0, target: 0 };
+let boostHeld = false;
+const maxOff = () => W.halfW - (VEH === 'car' ? 1.3 : 0.8);
+const dragGain = () => (2 * maxOff()) / (Math.min(innerWidth, 900) * 0.55);
+canvas.addEventListener('pointerdown', e => {
+  pointers.set(e.pointerId, e.clientX); canvas.setPointerCapture?.(e.pointerId);
+  if (drag.id === null) { drag.id = e.pointerId; drag.x0 = e.clientX; drag.off0 = state.off; drag.target = state.off; }
+});
+canvas.addEventListener('pointermove', e => {
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, e.clientX);
+  if (e.pointerId !== drag.id) return;
+  const k = dragGain(), lim = maxOff();
+  let t = drag.off0 + (e.clientX - drag.x0) * k;
+  if (t > lim) { drag.x0 += (t - lim) / k; t = lim; } else if (t < -lim) { drag.x0 += (t + lim) / k; t = -lim; }
+  drag.target = t;
+});
+const pUp = e => { pointers.delete(e.pointerId); if (e.pointerId === drag.id) drag.id = null; };
+const bb = $('bBoost');
+bb.addEventListener('pointerdown', e => { e.preventDefault(); boostHeld = true; bb.classList.add('on'); bb.setPointerCapture?.(e.pointerId); });
+const bUp = () => { boostHeld = false; bb.classList.remove('on'); };
+bb.addEventListener('pointerup', bUp); bb.addEventListener('pointercancel', bUp); bb.addEventListener('lostpointercapture', bUp);
+bb.addEventListener('contextmenu', e => e.preventDefault());
+if (IS_MOBILE) { document.body.classList.add('touch'); bb.classList.remove('gone'); }
 canvas.addEventListener('pointerup', pUp); canvas.addEventListener('pointercancel', pUp);
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 function onTilt(e) {
@@ -1315,17 +1341,13 @@ async function enableTilt() {
   } catch (e) { return false; }
 }
 function readInput() {
-  let steer = 0, boost = false;
+  let steer = 0, boost = boostHeld;
   if (keys.ArrowLeft || keys.KeyA) steer -= 1;
   if (keys.ArrowRight || keys.KeyD) steer += 1;
   if (keys.ArrowUp || keys.KeyW || keys.Space) boost = true;
-  const w = innerWidth;
-  for (const x of pointers.values()) {
-    if (tiltOn) { boost = true; continue; }
-    if (x < w * 0.35) steer -= 1; else if (x > w * 0.65) steer += 1; else boost = true;
-  }
-  if (tiltOn) steer += tiltVal;
-  return { steer: clamp(steer, -1, 1), boost };
+  if (tiltOn) { steer += tiltVal; if (pointers.size) boost = true; }
+  const dragging = drag.id !== null && !tiltOn;
+  return { steer: clamp(steer, -1, 1), boost, drag: dragging ? drag.target : null };
 }
 
 /* =========================================================
@@ -1377,7 +1399,7 @@ async function share(text) {
   ui.toast(T.copied);
 }
 $('bShare').onclick = share; $('eShare').onclick = share;
-$('eAgain').onclick = () => { $('end').classList.add('hide'); $('hud').classList.remove('hide'); ended = false; rideT = 0; nextFeature = 15; featureIdx = 0; state.dist = 0; showIntro(); };
+$('eAgain').onclick = () => { $('end').classList.add('hide'); $('hud').classList.remove('hide'); bb.classList.remove('hide'); ended = false; rideT = 0; nextFeature = 15; featureIdx = 0; state.dist = 0; showIntro(); };
 let hintTimer = 0;
 function showHint() { const h = $('hint'); h.classList.remove('hide'); clearTimeout(hintTimer); hintTimer = setTimeout(() => h.classList.add('hide'), 6000); }
 function showIntro() {
@@ -1393,7 +1415,7 @@ let started = false, ended = false, rideT = 0, nextFeature = 15, featureIdx = 0;
 function startRide() {
   if (started) return; started = true;
   sound.start();
-  $('start').classList.add('hide'); $('hud').classList.remove('hide');
+  $('start').classList.add('hide'); $('hud').classList.remove('hide'); bb.classList.remove('hide');
   if (GAME) { game.on = true; state.dist = 0; game.nextS = state.s + 60; }
   showHint(); showIntro();
   canvas.focus();
@@ -1498,13 +1520,14 @@ function showOver() {
   game.wallet += game.coins; store.set('ride_coins', String(game.wallet));
   $('oDist').textContent = fmtDist(d); $('oRec').classList.toggle('gone', !rec);
   $('oCoins').textContent = '+' + game.coins; $('oBest').textContent = fmtDist(game.best); $('oWallet').textContent = game.wallet;
-  $('hud').classList.add('hide'); $('over').classList.remove('hide');
+  $('hud').classList.add('hide'); bb.classList.add('hide'); bUp(); $('over').classList.remove('hide');
   refreshMeta();
 }
 function restart() {
   for (const it of game.items) scene.remove(it.m);
   game.items = [];
   Object.assign(game, { coins: 0, crashed: false, crashT: 0, overShown: false, nextS: state.s + 50 });
+  drag.id = null; bb.classList.remove('hide');
   Object.assign(state, { dist: 0, v: 30, lean: 0, off: 0, offV: 0 });
   $('coins').textContent = '0'; $('over').classList.add('hide'); $('hud').classList.remove('hide'); showHint();
 }
@@ -1630,8 +1653,13 @@ function update(dt) {
   let steer = inp.steer;
   if (!started) steer = clamp(Math.sin(clockT * 0.35) * 0.6 - state.off * 0.25, -1, 1);
   const hw = W.halfW - (VEH === 'car' ? 1.3 : 0.8);
-  state.offV += (steer * 10 - state.offV) * (1 - Math.exp(-dt * 6));
-  state.off += state.offV * dt;
+  if (started && inp.drag != null && !inp.steer) {
+    const nOff = state.off + (inp.drag - state.off) * (1 - Math.exp(-dt * 14));
+    state.offV = (nOff - state.off) / Math.max(dt, 1e-4); state.off = nOff;
+  } else {
+    state.offV += (steer * 10 - state.offV) * (1 - Math.exp(-dt * 6));
+    state.off += state.offV * dt;
+  }
   if (Math.abs(state.off) > hw) { state.off = Math.sign(state.off) * hw; state.offV *= 0.3; }
   const dx = roadXd(state.s), dy = roadYd(state.s);
   const ds = state.v * dt / Math.sqrt(1 + dx * dx + dy * dy);
@@ -1710,7 +1738,7 @@ function update(dt) {
       if (CFG.features.length && rideT >= nextFeature) { showFeature(CFG.features[featureIdx % CFG.features.length]); featureIdx++; nextFeature += 30; }
       if (rideT >= CFG.dur) {
         ended = true; $('eDist').textContent = T.rode + ' ' + fmtDist(state.dist);
-        $('feature').classList.add('hide'); $('hint').classList.add('hide'); $('hud').classList.add('hide'); $('end').classList.remove('hide');
+        $('feature').classList.add('hide'); $('hint').classList.add('hide'); $('hud').classList.add('hide'); bb.classList.add('hide'); bUp(); $('end').classList.remove('hide');
       }
     }
   }
