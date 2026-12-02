@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Лучники онлайн</title>
+<meta name="description" content="Мультиплеерная стрельба из лука в браузере. Создай комнату и отправь ссылку друзьям.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#87c4e8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d2530;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 24px);overflow:auto;background:rgba(255,252,244,.96);border-radius:18px;padding:22px 22px 18px;box-shadow:0 18px 50px rgba(20,30,50,.35);z-index:5}
+h1{margin:0 0 4px;font-size:30px;letter-spacing:.5px}
+.sub{margin:0 0 16px;color:#5b6470;font-size:14px}
+label{display:block;font-size:13px;color:#5b6470;margin-bottom:12px}
+input{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:2px solid #d8d0c0;border-radius:10px;background:#fff;color:#1d2530;margin-top:4px;outline:none}
+input:focus{border-color:#c9822b}
+button{font:inherit;font-size:15px;font-weight:600;border:0;border-radius:10px;padding:12px 14px;cursor:pointer;background:#ece4d4;color:#1d2530}
+button:hover{filter:brightness(.96)}
+button.primary{background:#c9822b;color:#fff;width:100%;margin-bottom:10px;font-size:17px}
+.row{display:flex;gap:8px;margin-bottom:10px}
+.row input{margin:0;text-transform:uppercase;letter-spacing:3px;text-align:center;font-weight:700}
+.row button{flex:0 0 auto;width:110px}
+#bTrain{width:100%}
+#msg{min-height:20px;margin-top:10px;font-size:14px;color:#b3372b}
+.help{margin-top:8px;font-size:12.5px;line-height:1.5;color:#5b6470;border-top:1px solid #e6dfcf;padding-top:10px}
+#hud{position:fixed;left:10px;top:10px;z-index:3;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:calc(100vw - 20px)}
+#hud .tag{background:rgba(255,252,244,.92);border-radius:9px;padding:7px 10px;font-size:14px}
+#hud button{padding:7px 10px;font-size:13px;background:rgba(255,252,244,.92)}
+#touch{position:fixed;left:0;bottom:0;z-index:3;padding:0 0 max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:grid;grid-template-columns:56px 56px 56px;grid-template-rows:56px 56px;gap:6px}
+#touch button{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55);color:#fff;font-size:24px;padding:0;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+#touch button.on{background:rgba(255,255,255,.65)}
+#touch [data-k=j]{grid-column:3;grid-row:1}
+#touch [data-k=d]{grid-column:3;grid-row:2}
+#touch [data-k=l]{grid-column:1;grid-row:2}
+#touch [data-k=r]{grid-column:2;grid-row:2}
+#status{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;background:rgba(255,252,244,.97);padding:18px 22px;border-radius:14px;text-align:center;box-shadow:0 18px 50px rgba(20,30,50,.35)}
+#status button{margin-top:12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="menu" class="panel">
+  <h1>🏹 Лучники</h1>
+  <p class="sub">Стреляй из лука с друзьями прямо в браузере. До 8 игроков, без регистрации.</p>
+  <label>Твоё имя<input id="name" maxlength="12" autocomplete="off"></label>
+  <button id="bCreate" class="primary">Создать комнату</button>
+  <div class="row"><input id="code" placeholder="КОД" maxlength="5" autocomplete="off"><button id="bJoin">Войти</button></div>
+  <button id="bTrain">Тренировка с ботами</button>
+  <div id="msg"></div>
+  <div class="help"><b>Компьютер:</b> A / D — ходить, W или пробел — прыжок, S — спрыгнуть с платформы. Зажми мышку, чтобы натянуть тетиву, отпусти — выстрел.<br><b>Телефон:</b> кнопки слева, палец на экране — целиться, отпустить — выстрел.<br>Попадание в голову убивает сразу. Учитывай ветер. Побеждает тот, кто первым набрал 10 убийств.</div>
+</div>
+
+<div id="hud" hidden>
+  <span class="tag" id="roomTag"></span>
+  <button id="bCopy">Скопировать ссылку</button>
+  <button id="bBot">+ бот</button>
+  <button id="bBotDel">− бот</button>
+</div>
+
+<div id="touch" hidden>
+  <button data-k="j">▲</button>
+  <button data-k="l">◀</button>
+  <button data-k="r">▶</button>
+  <button data-k="d">▼</button>
+</div>
+
+<div id="status" hidden><div id="statusText"></div><button id="bBack">В меню</button></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+'use strict';
+// ───────────────────────── constants ─────────────────────────
+const W = 1600, H = 900, GRAV = 1500, AGRAV = 950, MAXP = 8, WIN_KILLS = 10, MATCH_T = 180;
+const BOW_OY = 34, MAX_DRAW = 0.9;
+const PLATS = [
+  {x:0, y:820, w:1600, h:80, solid:1},
+  {x:80, y:610, w:190, h:22}, {x:1330, y:610, w:190, h:22},
+  {x:640, y:500, w:320, h:22},
+  {x:340, y:700, w:190, h:22}, {x:1070, y:700, w:190, h:22},
+  {x:190, y:400, w:170, h:22}, {x:1240, y:400, w:170, h:22},
+  {x:720, y:270, w:160, h:22},
+];
+const SPAWNS = PLATS.slice(1).map(p => ({x: p.x + p.w / 2, y: p.y}))
+  .concat([{x:120, y:820}, {x:1480, y:820}, {x:800, y:820}]);
+const COLORS = ['#e8473f','#3f7fe8','#f2b632','#2fae5c','#a65ee8','#f27a32','#1fbfba','#e85aa5'];
+const BOT_NAMES = ['Робин','Тэль','Арвен','Ода','Сокол','Ястреб','Вереск','Ольха'];
+const ROOM_PREFIX = 'strelki-arena-v1-';
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
+const power = ch => 480 + 920 * ch;
+function lerpA(a, b, t) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; }
+const headHit = (p, x, y) => { const dx = x - p.x, dy = y - (p.y - 50); return dx * dx + dy * dy < 110; };
+const bodyHit = (p, x, y) => x > p.x - 11 && x < p.x + 11 && y > p.y - 41 && y < p.y;
+function inPlat(x, y) { for (const pl of PLATS) if (x >= pl.x && x <= pl.x + pl.w && y >= pl.y && y <= pl.y + pl.h) return true; return false; }
+
+// ───────────────────────── authoritative game (runs on host) ─────────────────────────
+class Game {
+  constructor() { this.players = new Map(); this.arrows = []; this.aid = 1; this.events = []; this.rosterDirty = true; this.reset(); }
+  reset() {
+    this.phase = 'play'; this.timeLeft = MATCH_T; this.winner = -1; this.arrows = []; this.newWind();
+    for (const p of this.players.values()) { p.kills = 0; p.deaths = 0; this.spawn(p); }
+  }
+  newWind() { this.wind = Math.round(rnd(-1, 1) * 200); this.windT = 25 + Math.random() * 10; }
+  addPlayer(id, name, bot) {
+    const used = new Set([...this.players.values()].map(p => p.color));
+    const color = COLORS.find(c => !used.has(c)) || COLORS[id % COLORS.length];
+    const p = {id, name, color, bot: !!bot, kills: 0, deaths: 0, a: 0, input: {l:0,r:0,j:0,d:0,a:0,draw:0}, jumpHeld: false, dropT: 0,
+      ai: bot ? {t: rnd(0.5, 1.5), mv: 0, mvT: 0, hold: 0.8, aim: 0, aimT: 0, err: 0, jump: 0} : null};
+    this.players.set(id, p); this.spawn(p); this.rosterDirty = true; return p;
+  }
+  removePlayer(id) { this.players.delete(id); this.rosterDirty = true; }
+  spawn(p) {
+    const others = [...this.players.values()].filter(o => o !== p && !o.dead);
+    let best = SPAWNS[0], bd = -1;
+    for (let i = 0; i < 5; i++) {
+      const s = SPAWNS[Math.random() * SPAWNS.length | 0]; let d = 1e9;
+      for (const o of others) d = Math.min(d, Math.hypot(o.x - s.x, o.y - s.y));
+      if (d > bd) { bd = d; best = s; }
+    }
+    Object.assign(p, {x: best.x + rnd(-20, 20), y: best.y, vx: 0, vy: 0, hp: 100, dead: false, respawn: 0, prot: 1.2,
+      drawing: false, drawT: 0, cd: 0, ground: false, onSolid: false});
+    p.a = p.x < W / 2 ? -0.25 : Math.PI + 0.25;
+  }
+  applyInput(p, inp) {
+    p.input = inp; p.a = +inp.a || 0;
+    if (!inp.draw && p.drawing) { p.drawing = false; if (p.drawT >= 0.12 && !p.dead && this.phase === 'play') this.fire(p); }
+  }
+  fire(p) {
+    const ch = Math.min(1, p.drawT / MAX_DRAW), sp = power(ch);
+    const bx = p.x + Math.cos(p.a) * 18, by = p.y - BOW_OY + Math.sin(p.a) * 18;
+    this.arrows.push({id: this.aid++, x: bx, y: by, vx: Math.cos(p.a) * sp + p.vx * 0.3, vy: Math.sin(p.a) * sp, owner: p.id, t: 0, stuck: 0, life: 0});
+    p.cd = 0.3;
+    this.events.push({k: 'shot', o: p.id});
+  }
+  hit(ar, p, head, x, y) {
+    if (p.dead) return;
+    const sp = Math.hypot(ar.vx, ar.vy);
+    const dmg = head ? 100 : Math.round(22 + 38 * Math.min(1, sp / 1400));
+    p.hp -= dmg; p.vx += Math.sign(ar.vx) * 40; p.vy = Math.min(p.vy, -160);
+    this.events.push({k: 'hit', x: r1(x), y: r1(y), v: p.id, o: ar.owner, d: dmg, h: head ? 1 : 0});
+    if (p.hp <= 0) {
+      p.hp = 0; p.dead = true; p.respawn = 2.5; p.deaths++; p.drawing = false;
+      const k = this.players.get(ar.owner);
+      if (k) { if (k === p) k.kills = Math.max(0, k.kills - 1); else k.kills++; }
+      this.events.push({k: 'kill', a: ar.owner, v: p.id, h: head ? 1 : 0});
+      if (k && k !== p && k.kills >= WIN_KILLS && this.phase === 'play') this.endMatch();
+    }
+  }
+  endMatch() {
+    let best = null;
+    for (const p of this.players.values()) if (!best || p.kills > best.kills || (p.kills === best.kills && p.deaths < best.deaths)) best = p;
+    this.phase = 'end'; this.endT = 7; this.winner = best ? best.id : -1;
+    for (const p of this.players.values()) p.drawing = false;
+    this.events.push({k: 'win', id: this.winner});
+  }
+  step(dt) {
+    if (this.phase === 'end') { this.endT -= dt; if (this.endT <= 0) this.reset(); }
+    else { this.timeLeft -= dt; if (this.timeLeft <= 0) { this.timeLeft = 0; this.endMatch(); } }
+    this.windT -= dt; if (this.windT <= 0) { this.newWind(); this.events.push({k: 'wind'}); }
+
+    for (const p of this.players.values()) {
+      if (p.bot) this.botThink(p, dt);
+      if (p.dead) { p.respawn -= dt; if (p.respawn <= 0) this.spawn(p); continue; }
+      const inp = p.input;
+      const dir = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
+      const target = dir * (p.drawing ? 170 : 280);
+      p.vx += (target - p.vx) * Math.min(1, dt * (p.ground ? 18 : 6));
+      if (inp.j && p.ground && !p.jumpHeld) { p.vy = -700; p.ground = false; }
+      p.jumpHeld = !!inp.j;
+      if (inp.d && p.ground && !p.onSolid) { p.dropT = 0.22; p.ground = false; }
+      p.dropT -= dt;
+      p.vy = Math.min(p.vy + GRAV * dt, 1400);
+      const py = p.y;
+      p.x = clamp(p.x + p.vx * dt, 14, W - 14); p.y += p.vy * dt;
+      p.ground = false;
+      if (p.vy >= 0) for (const pl of PLATS) {
+        if (p.x > pl.x - 6 && p.x < pl.x + pl.w + 6 && py <= pl.y + 1 && p.y >= pl.y && (pl.solid || p.dropT <= 0)) {
+          p.y = pl.y; p.vy = 0; p.ground = true; p.onSolid = !!pl.solid; break;
+        }
+      }
+      if (p.prot > 0) p.prot -= dt;
+      p.cd -= dt;
+      if (inp.draw && !p.drawing && p.cd <= 0 && this.phase === 'play') { p.drawing = true; p.drawT = 0; }
+      if (p.drawing) p.drawT += dt;
+    }
+
+    const keep = [];
+    for (const ar of this.arrows) {
+      if (ar.stuck) { ar.life -= dt; if (ar.life > 0) keep.push(ar); continue; }
+      ar.t += dt; ar.vx += this.wind * dt; ar.vy += AGRAV * dt;
+      const nx = ar.x + ar.vx * dt, ny = ar.y + ar.vy * dt;
+      const n = Math.max(1, Math.ceil(Math.hypot(nx - ar.x, ny - ar.y) / 5));
+      let gone = false;
+      for (let i = 1; i <= n && !gone; i++) {
+        const px = ar.x + (nx - ar.x) * i / n, py = ar.y + (ny - ar.y) * i / n;
+        for (const p of this.players.values()) {
+          if (p.dead || p.prot > 0 || (p.id === ar.owner && ar.t < 0.5)) continue;
+          const hd = headHit(p, px, py);
+          if (hd || bodyHit(p, px, py)) { this.hit(ar, p, hd, px, py); gone = true; break; }
+        }
+        if (gone) break;
+        if (inPlat(px, py)) { ar.x = px; ar.y = py; ar.stuck = 1; ar.life = 6; this.events.push({k: 'st', x: r1(px), y: r1(py)}); keep.push(ar); gone = true; break; }
+        if (px < -60 || px > W + 60 || py > H + 60) gone = true;
+      }
+      if (!gone) { ar.x = nx; ar.y = ny; keep.push(ar); }
+    }
+    this.arrows = keep;
+  }
+  // bots aim by simulating candidate shots (accounts for wind and gravity)
+  solveAim(p, tx, ty, ch) {
+    const sp = power(ch), ox = p.x, oy = p.y - BOW_OY, sdt = 1 / 40;
+    let best = null, bestMiss = 1e9;
+    const right = tx >= ox;
+    for (let k = -50; k <= 50; k++) {
+      const base = k * 0.03; // -1.5 .. 1.5
+      const ang = right ? base : Math.PI - base;
+      let x = ox + Math.cos(ang) * 18, y = oy + Math.sin(ang) * 18, vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp;
+      let miss = 1e9, blocked = false;
+      for (let s = 0; s < 140; s++) {
+        vx += this.wind * sdt; vy += AGRAV * sdt; x += vx * sdt; y += vy * sdt;
+        const d = Math.hypot(x - tx, y - ty);
+        if (d < miss) miss = d; else if (d > miss + 40) break;
+        if ((s & 1) && inPlat(x, y)) { blocked = miss > 30; break; }
+        if (y > H || x < -50 || x > W + 50) break;
+      }
+      const score = miss + (blocked ? 400 : 0);
+      if (score < bestMiss) { bestMiss = score; best = ang; }
+    }
+    return {ang: best, miss: bestMiss};
+  }
+  botThink(p, dt) {
+    const ai = p.ai, inp = {l:0, r:0, j:0, d:0, a:p.a, draw:p.input.draw};
+    if (p.dead || this.phase !== 'play') { inp.draw = 0; this.applyInput(p, inp); return; }
+    let tgt = null, td = 1e9;
+    for (const o of this.players.values()) {
+      if (o === p || o.dead) continue;
+      const d = Math.hypot(o.x - p.x, o.y - p.y) + (o.prot > 0 ? 500 : 0);
+      if (d < td) { td = d; tgt = o; }
+    }
+    ai.mvT -= dt; ai.t -= dt; ai.aimT -= dt;
+    if (ai.mvT <= 0) {
+      ai.mv = [-1, 0, 0, 1][Math.random() * 4 | 0]; ai.mvT = rnd(0.4, 1.6);
+      ai.jump = Math.random() < 0.3 || (tgt && tgt.y < p.y - 120 && Math.random() < 0.5);
+      ai.drop = !ai.jump && tgt && tgt.y > p.y + 80 && Math.random() < 0.4;
+    }
+    if (!p.drawing) { inp.l = ai.mv < 0 ? 1 : 0; inp.r = ai.mv > 0 ? 1 : 0; inp.j = ai.jump && Math.random() < 0.08 ? 1 : 0; inp.d = ai.drop ? 1 : 0; }
+    if (p.x < 30) inp.r = 1, inp.l = 0; if (p.x > W - 30) inp.l = 1, inp.r = 0;
+    if (tgt) {
+      if (p.drawing) {
+        if (ai.aimT <= 0) { ai.aimT = 0.15; const s = this.solveAim(p, tgt.x, tgt.y - 28, Math.min(1, ai.hold / MAX_DRAW)); ai.aim = s.ang; ai.miss = s.miss; }
+        inp.a = ai.aim + ai.err;
+        if (p.drawT >= ai.hold) { inp.draw = 0; ai.t = rnd(0.9, 2.2); if (ai.miss > 200) ai.mvT = 0; }
+      } else if (ai.t <= 0 && p.cd <= 0) {
+        inp.draw = 1; ai.hold = rnd(0.55, 0.95); ai.err = rnd(-0.1, 0.1); ai.aimT = 0;
+        inp.a = Math.atan2(tgt.y - p.y, tgt.x - p.x);
+      }
+    } else inp.draw = 0;
+    this.applyInput(p, inp);
+  }
+  snap() {
+    const ps = [];
+    for (const p of this.players.values())
+      ps.push([p.id, r1(p.x), r1(p.y), r2(p.a), p.drawing ? r2(Math.min(1, p.drawT / MAX_DRAW)) : 0, Math.max(0, p.hp), p.dead ? 1 : 0,
+        p.prot > 0 ? 1 : 0, p.kills, p.deaths, p.ground ? 1 : 0, Math.round(p.vx), p.cd > 0 ? 1 : 0, p.dead ? r1(p.respawn) : 0]);
+    return {t: 's', p: ps, a: this.arrows.map(a => [a.id, r1(a.x), r1(a.y), r2(Math.atan2(a.vy, a.vx)), a.stuck, a.owner]),
+      w: this.wind, tl: Math.ceil(this.timeLeft), ph: this.phase === 'end' ? 1 : 0, wn: this.winner, et: this.phase === 'end' ? Math.ceil(this.endT) : 0};
+  }
+  roster() { return [...this.players.values()].map(p => [p.id, p.name, p.color, p.bot ? 1 : 0]); }
+}
+
+function decode(s) {
+  return {
+    players: s.p.map(q => ({id:q[0], x:q[1], y:q[2], a:q[3], ch:q[4], hp:q[5], dead:q[6], prot:q[7], kills:q[8], deaths:q[9], ground:q[10], vx:q[11], cd:q[12], rs:q[13]})),
+    arrows: s.a.map(q => ({id:q[0], x:q[1], y:q[2], ang:q[3], stuck:q[4], owner:q[5]})),
+    wind: s.w, tl: s.tl, ph: s.ph, wn: s.wn, et: s.et,
+  };
+}
+
+// ───────────────────────── networking (PeerJS / BroadcastChannel for local tests) ─────────────────────────
+const USE_BC = new URLSearchParams(location.search).has('bc');
+function wrapPeerConn(c) {
+  const h = {data: () => {}, close: () => {}};
+  c.on('data', d => h.data(d)); c.on('close', () => h.close()); c.on('error', () => h.close());
+  return {send: o => { if (c.open) try { c.send(o); } catch (e) {} }, onData: f => h.data = f, onClose: f => h.close = f, close: () => c.close()};
+}
+function netHost(code, cb) {
+  if (USE_BC) {
+    const ch = new BroadcastChannel(ROOM_PREFIX + code), conns = new Map();
+    ch.onmessage = e => {
+      const m = e.data; if (m.to !== 'host') return;
+      if (m.type === 'open') {
+        const h = {data: () => {}, close: () => {}};
+        const c = {send: d => ch.postMessage({to: m.from, type: 'data', d}), onData: f => h.data = f, onClose: f => h.close = f, close: () => ch.postMessage({to: m.from, type: 'close'}), h};
+        conns.set(m.from, c); ch.postMessage({to: m.from, type: 'ok'}); cb.conn(c);
+      } else if (m.type === 'data') conns.get(m.from)?.h.data(m.d);
+      else if (m.type === 'close') { conns.get(m.from)?.h.close(); conns.delete(m.from); }
+    };
+    addEventListener('pagehide', () => ch.postMessage({to: '*', type: 'close'}));
+    setTimeout(cb.ready, 0); return;
+  }
+  if (!window.Peer) return cb.error('Не загрузилась сетевая библиотека. Проверь интернет и обнови страницу.');
+  const peer = new Peer(ROOM_PREFIX + code, {debug: 0});
+  peer.on('open', () => cb.ready());
+  peer.on('connection', c => c.on('open', () => cb.conn(wrapPeerConn(c))));
+  peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+  peer.on('error', e => cb.error(e.type === 'unavailable-id' ? 'busy' : 'Ошибка сети: ' + (e.type || e)));
+}
+function netJoin(code, cb) {
+  if (USE_BC) {
+    const ch = new BroadcastChannel(ROOM_PREFIX + code), me = 'c' + Math.random().toString(36).slice(2);
+    const h = {data: () => {}, close: () => {}};
+    const c = {send: d => ch.postMessage({to: 'host', from: me, type: 'data', d}), onData: f => h.data = f, onClose: f => h.close = f, close: () => {}};
+    let ok = false;
+    ch.onmessage = e => {
+      const m = e.data; if (m.to !== me && m.to !== '*') return;
+      if (m.type === 'ok') { ok = true; cb.open(c); } else if (m.type === 'data') h.data(m.d); else if (m.type === 'close') h.close();
+    };
+    ch.postMessage({to: 'host', from: me, type: 'open'});
+    addEventListener('pagehide', () => ch.postMessage({to: 'host', from: me, type: 'close'}));
+    setTimeout(() => { if (!ok) cb.error('Комната не найдена'); }, 3000); return;
+  }
+  if (!window.Peer) return cb.error('Не загрузилась сетевая библиотека. Проверь интернет и обнови страницу.');
+  const peer = new Peer({debug: 0});
+  let opened = false;
+  peer.on('open', () => {
+    const c = peer.connect(ROOM_PREFIX + code, {reliable: true, serialization: 'json'});
+    c.on('open', () => { opened = true; cb.open(wrapPeerConn(c)); });
+    setTimeout(() => { if (!opened) cb.error('Комната не найдена или хост вышел'); }, 12000);
+  });
+  peer.on('error', e => { if (!opened) cb.error(e.type === 'peer-unavailable' ? 'Комната не найдена' : 'Ошибка сети: ' + (e.type || e)); });
+}
+
+// ───────────────────────── app state ─────────────────────────
+let mode = null;            // 'host' | 'client'
+let game = null, myId = -1, offline = false, roomCode = '';
+const roster = new Map();   // id -> {name,color,bot}
+const conns = new Map();    // id -> conn (host side)
+let hostConn = null, buf = [], nextId = 1, nextBot = 100;
+
+function setRoster(list) { roster.clear(); for (const [id, name, color, bot] of list) roster.set(id, {name, color, bot}); }
+const nameOf = id => roster.get(id)?.name || '?';
+const colorOf = id => roster.get(id)?.color || '#888';
+
+function genCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.random() * A.length | 0]; return s; }
+function myName() { const n = $('name').value.trim().slice(0, 12) || 'Лучник'; try { localStorage.setItem('archer-name', n); } catch (e) {} return n; }
+function showMsg(t) { $('msg').textContent = t; }
+function showStatus(t) { $('statusText').textContent = t; $('status').hidden = false; }
+
+function startHost(withNet) {
+  mode = 'host'; offline = !withNet; game = new Game(); myId = 0;
+  game.addPlayer(0, myName(), false);
+  if (!withNet) { addBot(); addBot(); addBot(); }
+  setRoster(game.roster());
+  $('menu').hidden = true; $('hud').hidden = false; showTouch();
+  $('roomTag').textContent = withNet ? 'Комната ' + roomCode : 'Тренировка';
+  $('bCopy').hidden = !withNet;
+  let acc = 0, last = performance.now(), sendAcc = 0;
+  setInterval(() => {
+    const now = performance.now(); let d = Math.min(0.25, (now - last) / 1000); last = now; acc += d; sendAcc += d;
+    while (acc >= 1 / 60) { game.step(1 / 60); acc -= 1 / 60; }
+    if (sendAcc >= 0.05) { sendAcc = 0; broadcast(); }
+  }, 1000 / 60);
+}
+function broadcast() {
+  if (game.rosterDirty) { game.rosterDirty = false; const r = game.roster(); setRoster(r); for (const c of conns.values()) c.send({t: 'r', l: r}); }
+  const s = game.snap(); s.e = game.events; game.events = [];
+  for (const c of conns.values()) c.send(s);
+  handleEvents(s.e);
+}
+function addBot() {
+  if (game.players.size >= MAXP) return;
+  const used = [...game.players.values()].map(p => p.name);
+  const name = BOT_NAMES.find(n => !used.some(u => u.startsWith(n))) || 'Бот';
+  game.addPlayer(nextBot++, name + ' 🤖', true);
+}
+function delBot() { const bots = [...game.players.values()].filter(p => p.bot); if (bots.length) game.removePlayer(bots[bots.length - 1].id); }
+
+function createRoom(tries = 0) {
+  roomCode = genCode(); showMsg('Создаю комнату…');
+  netHost(roomCode, {
+    ready: () => { showMsg(''); startHost(true); history.replaceState(null, '', location.pathname + '?room=' + roomCode + (USE_BC ? '&bc' : '')); },
+    error: e => { if (e === 'busy' && tries < 3) createRoom(tries + 1); else showMsg(e === 'busy' ? 'Не удалось создать комнату' : e); },
+    conn: c => {
+      let id = -1;
+      c.onData(m => {
+        if (!m || typeof m !== 'object') return;
+        if (m.t === 'hello' && id < 0) {
+          if (game.players.size >= MAXP) { c.send({t: 'full'}); return; }
+          id = nextId++; conns.set(id, c);
+          game.addPlayer(id, String(m.name || 'Лучник').slice(0, 12), false);
+          c.send({t: 'w', id}); game.rosterDirty = true;
+        } else if (m.t === 'i' && id >= 0) {
+          const p = game.players.get(id);
+          if (p) game.applyInput(p, {l: m.l ? 1 : 0, r: m.r ? 1 : 0, j: m.j ? 1 : 0, d: m.d ? 1 : 0, a: +m.a || 0, draw: m.draw ? 1 : 0});
+        }
+      });
+      c.onClose(() => { if (id >= 0) { conns.delete(id); game.removePlayer(id); } });
+    },
+  });
+}
+function joinRoom(code) {
+  code = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 5) return showMsg('Код комнаты: 5 символов');
+  roomCode = code; showMsg('Подключаюсь…');
+  netJoin(code, {
+    error: e => showMsg(e),
+    open: c => {
+      hostConn = c; mode = 'client';
+      c.onData(m => {
+        if (m.t === 's') { buf.push({rt: performance.now(), v: decode(m)}); if (buf.length > 30) buf.shift(); if (m.e) handleEvents(m.e); }
+        else if (m.t === 'r') setRoster(m.l);
+        else if (m.t === 'w') { myId = m.id; $('menu').hidden = true; $('hud').hidden = false; showTouch(); }
+        else if (m.t === 'full') showMsg('Комната заполнена (максимум 8)');
+      });
+      c.onClose(() => showStatus('Связь с хостом потеряна'));
+      c.send({t: 'hello', name: myName()});
+      $('roomTag').textContent = 'Комната ' + code; $('bBot').hidden = $('bBotDel').hidden = true;
+    },
+  });
+}
+
+// ───────────────────────── input ─────────────────────────
+const keys = {l: 0, r: 0, j: 0, d: 0};
+let drawing = 0, drawStart = 0, aimA = -0.3;
+const pointer = {has: false, x: 0, y: 0};   // screen css px
+let lastSent = '', lastSendT = 0, sendTimer = 0;
+const KEYMAP = {KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', KeyW: 'j', ArrowUp: 'j', Space: 'j', KeyS: 'd', ArrowDown: 'd'};
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const k = KEYMAP[e.code]; if (k) { keys[k] = 1; e.preventDefault(); pushInput(); } });
+addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) { keys[k] = 0; pushInput(); } });
+addEventListener('blur', () => { for (const k in keys) keys[k] = 0; setDraw(0); });
+function setDraw(v) { if (v && !drawing) drawStart = performance.now(); drawing = v; pushInput(); }
+
+const cv = $('c'), ctx = cv.getContext('2d');
+cv.addEventListener('mousemove', e => { pointer.has = true; pointer.x = e.clientX; pointer.y = e.clientY; });
+cv.addEventListener('mousedown', e => { if (e.button !== 0) return; ensureAudio(); pointer.has = true; pointer.x = e.clientX; pointer.y = e.clientY; setDraw(1); });
+addEventListener('mouseup', e => { if (e.button === 0 && drawing) setDraw(0); });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+let aimTouch = null;
+cv.addEventListener('touchstart', e => {
+  e.preventDefault(); ensureAudio();
+  if (aimTouch !== null) return;
+  const t = e.changedTouches[0]; aimTouch = t.identifier; pointer.has = true; pointer.x = t.clientX; pointer.y = t.clientY; setDraw(1);
+}, {passive: false});
+cv.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === aimTouch) { pointer.x = t.clientX; pointer.y = t.clientY; } }, {passive: false});
+const endTouch = e => { for (const t of e.changedTouches) if (t.identifier === aimTouch) { aimTouch = null; setDraw(0); } };
+cv.addEventListener('touchend', endTouch); cv.addEventListener('touchcancel', endTouch);
+for (const b of document.querySelectorAll('#touch button')) {
+  const k = b.dataset.k;
+  const on = e => { e.preventDefault(); keys[k] = 1; b.classList.add('on'); pushInput(); };
+  const off = e => { e.preventDefault(); keys[k] = 0; b.classList.remove('on'); pushInput(); };
+  b.addEventListener('touchstart', on, {passive: false}); b.addEventListener('touchend', off); b.addEventListener('touchcancel', off);
+  b.addEventListener('mousedown', on); b.addEventListener('mouseup', off); b.addEventListener('mouseleave', off);
+}
+function showTouch() { if ('ontouchstart' in window || navigator.maxTouchPoints > 0) $('touch').hidden = false; }
+
+function pushInput() {
+  const inp = {l: keys.l, r: keys.r, j: keys.j, d: keys.d, a: r2(aimA), draw: drawing};
+  if (mode === 'host') { const p = game.players.get(myId); if (p) game.applyInput(p, inp); return; }
+  if (mode !== 'client' || !hostConn) return;
+  const btn = `${inp.l}${inp.r}${inp.j}${inp.d}${inp.draw}`, s = btn + inp.a;
+  if (s === lastSent) return;
+  const now = performance.now();
+  if (btn !== lastSent.slice(0, 5) || now - lastSendT > 40) {
+    lastSent = s; lastSendT = now; clearTimeout(sendTimer); hostConn.send(Object.assign({t: 'i'}, inp));
+  } else if (!sendTimer) sendTimer = setTimeout(() => { sendTimer = 0; pushInput(); }, 45);
+}
+
+// ───────────────────────── audio ─────────────────────────
+let AC = null, noiseBuf = null;
+function ensureAudio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  noiseBuf = AC.createBuffer(1, AC.sampleRate * 0.3, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+function tone(type, f1, f2, dur, vol) {
+  if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur);
+}
+function noise(dur, vol, freq) {
+  if (!AC) return; const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(f).connect(g).connect(AC.destination); s.start(t); s.stop(t + dur);
+}
+const sfx = {
+  shot: mine => { tone('triangle', mine ? 260 : 220, 90, 0.18, mine ? 0.25 : 0.08); noise(0.12, mine ? 0.15 : 0.05, 3000); },
+  hit: head => { noise(0.12, 0.35, 900); if (head) tone('square', 900, 1400, 0.12, 0.08); },
+  stick: () => noise(0.06, 0.08, 1500),
+  kill: () => { tone('sine', 520, 780, 0.15, 0.15); setTimeout(() => tone('sine', 780, 1040, 0.18, 0.12), 110); },
+};
+
+// ───────────────────────── fx & events ─────────────────────────
+const parts = [], floats = [], feed = [];
+let shake = 0, banner = null;
+function handleEvents(evs) {
+  for (const e of evs) {
+    if (e.k === 'shot') sfx.shot(e.o === myId);
+    else if (e.k === 'st') { sfx.stick(); for (let i = 0; i < 5; i++) parts.push({x: e.x, y: e.y, vx: rnd(-80, 80), vy: rnd(-160, -40), life: 0.5, max: 0.5, c: '#8a7a62', s: 3}); }
+    else if (e.k === 'hit') {
+      sfx.hit(e.h);
+      for (let i = 0; i < (e.h ? 18 : 10); i++) parts.push({x: e.x, y: e.y, vx: rnd(-160, 160), vy: rnd(-260, 40), life: 0.7, max: 0.7, c: i % 3 ? '#c4232b' : '#ff6a5e', s: rnd(2, 4)});
+      floats.push({x: e.x, y: e.y - 10, t: 1.1, text: e.h ? 'В ГОЛОВУ!' : '-' + e.d, c: e.h ? '#ffd23f' : '#fff', big: e.h});
+      if (e.v === myId) shake = 10; if (e.o === myId && e.v !== myId) shake = Math.max(shake, 3);
+    } else if (e.k === 'kill') {
+      if (e.a === myId || e.v === myId) sfx.kill();
+      feed.push({a: e.a, v: e.v, h: e.h, t: 5});
+      if (feed.length > 5) feed.shift();
+    } else if (e.k === 'win') banner = null;
+    else if (e.k === 'wind') banner = {text: 'Ветер сменился', t: 1.6};
+  }
+}
+
+// ───────────────────────── interpolation ─────────────────────────
+function interp(now) {
+  if (!buf.length) return null;
+  const rt = now - 110;
+  let A = null, B = null;
+  for (let k = buf.length - 1; k >= 0; k--) if (buf[k].rt <= rt) { A = buf[k]; B = buf[k + 1] || null; break; }
+  if (!A) A = buf[0];
+  if (!B) return structuredClone(A.v);
+  const t = clamp((rt - A.rt) / Math.max(1, B.rt - A.rt), 0, 1), v = structuredClone(B.v);
+  const pa = new Map(A.v.players.map(p => [p.id, p])), aa = new Map(A.v.arrows.map(a => [a.id, a]));
+  for (const p of v.players) { const o = pa.get(p.id); if (o && !o.dead && !p.dead && Math.hypot(o.x - p.x, o.y - p.y) < 200) { p.x = o.x + (p.x - o.x) * t; p.y = o.y + (p.y - o.y) * t; p.a = lerpA(o.a, p.a, t); } }
+  for (const a of v.arrows) { const o = aa.get(a.id); if (o && !a.stuck) { a.x = o.x + (a.x - o.x) * t; a.y = o.y + (a.y - o.y) * t; a.ang = lerpA(o.ang, a.ang, t); } }
+  return v;
+}
+
+// ───────────────────────── rendering ─────────────────────────
+let dpr = 1, cw = 0, ch = 0, sc = 1, ox = 0, oy = 0;
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1); cw = innerWidth; ch = innerHeight;
+  cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+  const topPad = cw < 700 ? 40 : 48;
+  sc = Math.min(cw / W, (ch - topPad) / H); ox = (cw - W * sc) / 2; oy = topPad + (ch - topPad - H * sc) / 2;
+}
+addEventListener('resize', resize); resize();
+const toWorld = (x, y) => ({x: (x - ox) / sc, y: (y - oy) / sc});
+
+// seeded scenery
+let seed = 7; const srnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const mountains = [[], []];
+for (let L = 0; L < 2; L++) for (let x = -1200; x <= W + 1200; x += 60) mountains[L].push([x, (L ? 560 : 470) + Math.sin(x * 0.004 + L * 2) * 70 + srnd() * 50]);
+const clouds = Array.from({length: 7}, () => ({x: srnd() * (W + 800) - 400, y: 60 + srnd() * 220, s: 0.6 + srnd() * 0.8, v: 6 + srnd() * 12}));
+const trees = [60, 300, 560, 990, 1230, 1450].map(x => ({x, h: 120 + srnd() * 90}));
+const tufts = Array.from({length: 60}, () => ({x: srnd() * W, h: 4 + srnd() * 6}));
+
+function drawBackground(t) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const g = ctx.createLinearGradient(0, 0, 0, ch);
+  g.addColorStop(0, '#5aa7e0'); g.addColorStop(0.6, '#a9d8f0'); g.addColorStop(1, '#f3e3c0');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+  ctx.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * ox, dpr * oy);
+  ctx.fillStyle = 'rgba(255,240,190,.9)'; ctx.beginPath(); ctx.arc(1300, 150, 60, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,240,190,.25)'; ctx.beginPath(); ctx.arc(1300, 150, 95, 0, 7); ctx.fill();
+  for (const c of clouds) {
+    const x = ((c.x + t * c.v) % (W + 800)) - 400;
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    for (const [dx, dy, r] of [[0, 0, 30], [32, -12, 38], [70, 0, 30], [36, 8, 30]]) { ctx.beginPath(); ctx.arc(x + dx * c.s, c.y + dy * c.s, r * c.s, 0, 7); ctx.fill(); }
+  }
+  const mc = ['#8fb3c9', '#6f9a7a'];
+  for (let L = 0; L < 2; L++) {
+    ctx.fillStyle = mc[L]; ctx.beginPath(); ctx.moveTo(-1200, 900);
+    for (const [x, y] of mountains[L]) ctx.lineTo(x, y);
+    ctx.lineTo(W + 1200, 900); ctx.fill();
+  }
+  for (const tr of trees) {
+    ctx.fillStyle = '#6b4a2b'; ctx.fillRect(tr.x - 6, 820 - tr.h * 0.45, 12, tr.h * 0.45);
+    ctx.fillStyle = '#3f7a45';
+    ctx.beginPath(); ctx.moveTo(tr.x - 42, 820 - tr.h * 0.35); ctx.lineTo(tr.x, 820 - tr.h); ctx.lineTo(tr.x + 42, 820 - tr.h * 0.35); ctx.fill();
+    ctx.fillStyle = '#4c8c52';
+    ctx.beginPath(); ctx.moveTo(tr.x - 32, 820 - tr.h * 0.6); ctx.lineTo(tr.x, 820 - tr.h * 1.12); ctx.lineTo(tr.x + 32, 820 - tr.h * 0.6); ctx.fill();
+  }
+  // ground extends beyond world so letterbox looks natural
+  ctx.fillStyle = '#7a5a3c'; ctx.fillRect(-3000, 820, W + 6000, 2000);
+  ctx.fillStyle = '#5fae4e'; ctx.fillRect(-3000, 816, W + 6000, 12);
+  ctx.fillStyle = '#4d9a3f'; for (const tf of tufts) ctx.fillRect(tf.x, 816 - tf.h, 3, tf.h);
+  for (const pl of PLATS) {
+    if (pl.solid) continue;
+    ctx.fillStyle = '#7d6a58'; ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+    ctx.fillStyle = '#6a594a'; for (let x = pl.x + 18; x < pl.x + pl.w; x += 36) ctx.fillRect(x, pl.y + 8, 2, pl.h - 8);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(pl.x, pl.y + pl.h - 4, pl.w, 4);
+    ctx.fillStyle = '#5fae4e'; ctx.fillRect(pl.x - 3, pl.y - 2, pl.w + 6, 8);
+  }
+}
+
+function drawArrow(a, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(a.x, a.y); ctx.rotate(a.ang);
+  ctx.strokeStyle = '#5a3e22'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(-2, 0); ctx.stroke();
+  ctx.fillStyle = '#c7ccd3'; ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(-7, -4); ctx.lineTo(-7, 4); ctx.fill();
+  ctx.fillStyle = colorOf(a.owner); ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(-32, -5); ctx.lineTo(-30, 0); ctx.lineTo(-32, 5); ctx.fill();
+  ctx.restore();
+}
+
+function drawArcher(p, t, isMe) {
+  const col = colorOf(p.id), f = Math.cos(p.a) >= 0 ? 1 : -1;
+  ctx.save();
+  if (p.prot) ctx.globalAlpha = 0.45 + 0.35 * Math.sin(t * 25);
+  const walk = p.ground && Math.abs(p.vx) > 20 ? Math.sin(p.x * 0.09) : 0;
+  ctx.lineCap = 'round';
+  // legs
+  ctx.strokeStyle = '#3b2f2a'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(p.x, p.y - 20); ctx.lineTo(p.x - 6 + walk * 7, p.y); ctx.moveTo(p.x, p.y - 20); ctx.lineTo(p.x + 6 - walk * 7, p.y); ctx.stroke();
+  // quiver
+  ctx.fillStyle = '#6b4a2b'; ctx.save(); ctx.translate(p.x - f * 9, p.y - 34); ctx.rotate(f * 0.35); ctx.fillRect(-3, -12, 7, 20);
+  ctx.fillStyle = col; ctx.fillRect(-3, -16, 2, 5); ctx.fillRect(1, -17, 2, 6); ctx.restore();
+  // tunic
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(p.x - 9, p.y - 42); ctx.lineTo(p.x + 9, p.y - 42); ctx.lineTo(p.x + 12, p.y - 17); ctx.lineTo(p.x - 12, p.y - 17); ctx.fill();
+  ctx.fillStyle = '#3b2f2a'; ctx.fillRect(p.x - 11, p.y - 24, 22, 3);
+  // head + hood
+  ctx.fillStyle = '#f0c8a0'; ctx.beginPath(); ctx.arc(p.x, p.y - 50, 9, 0, 7); ctx.fill();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y - 52, 10, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(p.x - f * 8, p.y - 56); ctx.lineTo(p.x - f * 20, p.y - 48); ctx.lineTo(p.x - f * 6, p.y - 50); ctx.fill();
+  ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(p.x + f * 4, p.y - 50, 1.6, 0, 7); ctx.fill();
+  // bow + arms
+  const sx = p.x, sy = p.y - BOW_OY, ca = Math.cos(p.a), sa = Math.sin(p.a);
+  const bx = sx + ca * 18, by = sy + sa * 18, pull = 4 + p.ch * 14;
+  const nx = bx - ca * pull, ny = by - sa * pull;
+  ctx.strokeStyle = '#f0c8a0'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(bx, by); ctx.moveTo(sx, sy); ctx.lineTo(nx - ca * 2, ny - sa * 2); ctx.stroke();
+  const e1x = bx + Math.cos(p.a - 1.45) * 20, e1y = by + Math.sin(p.a - 1.45) * 20, e2x = bx + Math.cos(p.a + 1.45) * 20, e2y = by + Math.sin(p.a + 1.45) * 20;
+  ctx.strokeStyle = '#7a4b22'; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.moveTo(e1x, e1y); ctx.quadraticCurveTo(bx + ca * 12, by + sa * 12, e2x, e2y); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(e1x, e1y); ctx.lineTo(nx, ny); ctx.lineTo(e2x, e2y); ctx.stroke();
+  if (!p.cd) drawArrow({x: nx + ca * 33, y: ny + sa * 33, ang: p.a, owner: p.id}, 1);
+  ctx.restore();
+  // name + hp
+  ctx.textAlign = 'center'; ctx.font = '600 14px system-ui,sans-serif';
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillText(nameOf(p.id), p.x + 1, p.y - 79);
+  ctx.fillStyle = '#fff'; ctx.fillText(nameOf(p.id), p.x, p.y - 80);
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(p.x - 21, p.y - 74, 42, 6);
+  ctx.fillStyle = p.hp > 50 ? '#4cd964' : p.hp > 25 ? '#f2b632' : '#e8473f'; ctx.fillRect(p.x - 20, p.y - 73, 40 * p.hp / 100, 4);
+  if (isMe) { ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(p.x - 6, p.y - 104); ctx.lineTo(p.x + 6, p.y - 104); ctx.lineTo(p.x, p.y - 96); ctx.fill(); }
+}
+
+function drawTrajectory(me, wind) {
+  const ch = me.ch > 0 ? me.ch : 0; if (!ch) return;
+  const sp = power(ch); let x = me.x + Math.cos(me.a) * 18, y = me.y - BOW_OY + Math.sin(me.a) * 18, vx = Math.cos(me.a) * sp, vy = Math.sin(me.a) * sp;
+  const dt = 1 / 60;
+  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  for (let i = 1; i <= 24; i++) {
+    vx += wind * dt; vy += AGRAV * dt; x += vx * dt; y += vy * dt;
+    if (i % 3 === 0) { ctx.beginPath(); ctx.arc(x, y, 2.6 - i * 0.07, 0, 7); ctx.fill(); }
+    if (inPlat(x, y)) break;
+  }
+}
+
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+
+function drawHUD(v, me, dt) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const small = cw < 700;
+  // timer + wind (top centre)
+  const tl = v.tl, mm = Math.floor(tl / 60), ss = String(tl % 60).padStart(2, '0');
+  const cx = cw / 2, top = small ? 52 : 10;
+  ctx.fillStyle = 'rgba(255,252,244,.92)'; roundRect(cx - 84, top, 168, 52, 10); ctx.fill();
+  ctx.fillStyle = '#1d2530'; ctx.textAlign = 'center'; ctx.font = '700 20px system-ui,sans-serif'; ctx.fillText(`${mm}:${ss}`, cx, top + 22);
+  const wp = Math.round(Math.abs(v.wind) / 40);
+  ctx.font = '600 13px system-ui,sans-serif'; ctx.fillStyle = '#5b6470';
+  ctx.fillText(wp === 0 ? 'Ветра нет' : `Ветер ${v.wind < 0 ? '←' : '→'} ${'▮'.repeat(wp)}`, cx, top + 42);
+  // scoreboard (top right)
+  const rows = [...v.players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+  const bw = small ? 150 : 190, rh = small ? 18 : 22, bx = cw - bw - 10, by = 10;
+  ctx.fillStyle = 'rgba(255,252,244,.92)'; roundRect(bx, by, bw, 26 + rows.length * rh, 10); ctx.fill();
+  ctx.textAlign = 'left'; ctx.font = `600 ${small ? 11 : 12}px system-ui,sans-serif`; ctx.fillStyle = '#5b6470';
+  ctx.fillText(`Игрок`, bx + 12, by + 18); ctx.textAlign = 'right'; ctx.fillText(`У / С`, bx + bw - 12, by + 18);
+  ctx.font = `${small ? 12 : 14}px system-ui,sans-serif`;
+  rows.forEach((p, i) => {
+    const y = by + 22 + (i + 1) * rh - 4;
+    ctx.fillStyle = colorOf(p.id); ctx.beginPath(); ctx.arc(bx + 17, y - 5, 5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1d2530'; ctx.textAlign = 'left'; ctx.font = `${p.id === myId ? 700 : 400} ${small ? 12 : 14}px system-ui,sans-serif`;
+    ctx.fillText(nameOf(p.id).slice(0, small ? 10 : 14), bx + 28, y);
+    ctx.textAlign = 'right'; ctx.fillText(`${p.kills} / ${p.deaths}`, bx + bw - 12, y);
+  });
+  // kill feed
+  let fy = by + 40 + rows.length * rh;
+  ctx.font = `600 ${small ? 11 : 13}px system-ui,sans-serif`;
+  for (const k of feed) {
+    k.t -= dt; if (k.t <= 0) continue;
+    const txt = k.a === k.v ? `${nameOf(k.v)} подстрелил себя` : `${nameOf(k.a)} ${k.h ? '🎯' : '➶'} ${nameOf(k.v)}`;
+    const w = ctx.measureText(txt).width + 18;
+    ctx.globalAlpha = Math.min(1, k.t);
+    ctx.fillStyle = 'rgba(20,25,35,.6)'; roundRect(cw - w - 10, fy, w, 22, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.fillText(txt, cw - 19, fy + 15);
+    ctx.globalAlpha = 1; fy += 26;
+  }
+  while (feed.length && feed[0].t <= 0) feed.shift();
+  // respawn / banners
+  ctx.textAlign = 'center';
+  if (me && me.dead && !v.ph) {
+    ctx.fillStyle = 'rgba(20,25,35,.55)'; roundRect(cx - 150, ch / 2 - 40, 300, 70, 14); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '700 22px system-ui,sans-serif'; ctx.fillText('Тебя подстрелили', cx, ch / 2 - 10);
+    ctx.font = '15px system-ui,sans-serif'; ctx.fillText(`Возрождение через ${Math.max(0, me.rs).toFixed(1)} с`, cx, ch / 2 + 16);
+  }
+  if (banner && !v.ph) {
+    banner.t -= dt; ctx.globalAlpha = Math.min(1, banner.t * 2);
+    ctx.fillStyle = '#fff'; ctx.font = '700 18px system-ui,sans-serif'; ctx.fillText(banner.text, cx, top + 80);
+    ctx.globalAlpha = 1; if (banner.t <= 0) banner = null;
+  }
+  if (v.ph) {
+    ctx.fillStyle = 'rgba(15,20,30,.6)'; ctx.fillRect(0, 0, cw, ch);
+    const wn = v.wn === myId ? 'Ты победил! 🏆' : `Победил ${nameOf(v.wn)} 🏆`;
+    ctx.fillStyle = '#ffd23f'; ctx.font = `800 ${small ? 28 : 40}px system-ui,sans-serif`; ctx.fillText(wn, cx, ch / 2 - 70);
+    ctx.font = `${small ? 14 : 17}px system-ui,sans-serif`;
+    rows.slice(0, 5).forEach((p, i) => { ctx.fillStyle = i ? '#fff' : '#ffd23f'; ctx.fillText(`${i + 1}. ${nameOf(p.id)} — ${p.kills} убийств, ${p.deaths} смертей`, cx, ch / 2 - 25 + i * 26); });
+    ctx.fillStyle = '#cfd6e0'; ctx.fillText(`Новый матч через ${v.et} с`, cx, ch / 2 + 125);
+  }
+  if (!v.ph && (!me || !me.dead) && cw < ch && (navigator.maxTouchPoints > 0)) {
+    ctx.fillStyle = 'rgba(20,25,35,.6)'; roundRect(cx - 140, ch - 220, 280, 40, 10); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '600 15px system-ui,sans-serif'; ctx.fillText('Поверни телефон горизонтально', cx, ch - 195);
+  }
+}
+
+let lastFrame = performance.now(), clock = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now; clock += dt;
+  let v = null;
+  if (mode === 'host') v = decode(game.snap()); else if (mode === 'client') v = interp(now);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (shake > 0) shake = Math.max(0, shake - dt * 40);
+  const shx = shake ? rnd(-shake, shake) : 0, shy = shake ? rnd(-shake, shake) : 0;
+  ox += shx; oy += shy;
+  drawBackground(clock);
+  if (v) {
+    const me = v.players.find(p => p.id === myId);
+    if (me && !me.dead && pointer.has) {
+      const w = toWorld(pointer.x, pointer.y);
+      aimA = Math.atan2(w.y - (me.y - BOW_OY), w.x - me.x);
+      pushInput();
+    }
+    if (me && mode === 'client' && !me.dead) {   // local aim feels instant on clients
+      me.a = aimA;
+      me.ch = drawing && !v.ph ? Math.min(1, (now - drawStart) / 1000 / MAX_DRAW) : 0;
+    }
+    for (const a of v.arrows) if (a.stuck) drawArrow(a, 0.9);
+    for (const p of v.players) if (!p.dead && p.id !== myId) drawArcher(p, clock, false);
+    if (me && !me.dead) { drawTrajectory(me, v.wind); drawArcher(me, clock, true); }
+    for (const a of v.arrows) if (!a.stuck) drawArrow(a, 1);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const q = parts[i]; q.life -= dt; if (q.life <= 0) { parts.splice(i, 1); continue; }
+      q.vy += 900 * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+      ctx.globalAlpha = q.life / q.max; ctx.fillStyle = q.c; ctx.fillRect(q.x - q.s / 2, q.y - q.s / 2, q.s, q.s);
+    }
+    ctx.globalAlpha = 1; ctx.textAlign = 'center';
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i]; f.t -= dt; f.y -= 40 * dt; if (f.t <= 0) { floats.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.min(1, f.t * 2); ctx.font = `800 ${f.big ? 24 : 18}px system-ui,sans-serif`;
+      ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillText(f.text, f.x + 1.5, f.y + 1.5); ctx.fillStyle = f.c; ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+    ox -= shx; oy -= shy;
+    drawHUD(v, me, dt);
+  } else { ox -= shx; oy -= shy; }
+}
+requestAnimationFrame(frame);
+
+// ───────────────────────── menu wiring ─────────────────────────
+try { $('name').value = localStorage.getItem('archer-name') || ''; } catch (e) {}
+const qs = new URLSearchParams(location.search);
+if (qs.get('room')) { $('code').value = qs.get('room').toUpperCase(); $('bJoin').classList.add('primary'); $('bJoin').style.width = '110px'; $('bJoin').style.margin = '0'; }
+$('bCreate').onclick = () => { ensureAudio(); createRoom(); };
+$('bJoin').onclick = () => { ensureAudio(); joinRoom($('code').value); };
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('bJoin').click(); });
+$('bTrain').onclick = () => { ensureAudio(); startHost(false); };
+$('bBot').onclick = () => { if (mode === 'host') addBot(); };
+$('bBotDel').onclick = () => { if (mode === 'host') delBot(); };
+$('bBack').onclick = () => { location.href = location.pathname; };
+$('bCopy').onclick = async () => {
+  const url = location.origin + location.pathname + '?room=' + roomCode + (USE_BC ? '&bc' : '');
+  try { await navigator.clipboard.writeText(url); $('bCopy').textContent = 'Ссылка скопирована ✓'; }
+  catch (e) { prompt('Скопируй ссылку и отправь друзьям:', url); }
+  setTimeout(() => $('bCopy').textContent = 'Скопировать ссылку', 2000);
+};
+</script>
+</body>
+</html>
