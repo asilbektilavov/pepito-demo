@@ -31,7 +31,7 @@
 
 <canvas id="c"></canvas>
 <div class="title"><h1>Сфера · ⌀ 1.2 м</h1><p id="cap">Фотореалистичная поверхность · как Sphere Las Vegas</p></div>
-<div class="spec">⌀&nbsp;1.2&nbsp;м · подставка&nbsp;0.5&nbsp;м<br>LED pitch&nbsp;2.5&nbsp;мм · ≈1508×754&nbsp;px (~0.72&nbsp;Мп)</div>
+<div class="spec">⌀&nbsp;1.2&nbsp;м · подставка&nbsp;0.5&nbsp;м<br>LED pitch&nbsp;2.5&nbsp;мм · ≈1508×754&nbsp;px (~0.72&nbsp;Мп)<br>яркость&nbsp;900&nbsp;нит · GOB&nbsp;(Glue-on-Board)</div>
 <div class="hint" id="hint">Один палец — обойти вокруг · два пальца — приблизить (пинч)</div>
 <div class="bar">
   <button id="spin" class="on">⟳ Автооблёт</button>
@@ -293,6 +293,7 @@
     cloudMat.opacity=cl*0.8; clouds.visible=cl>0.01; clouds.rotation.y+=dt*0.035;
     const g0=SCENES[i].glow||DEFGLOW, g1=SCENES[j].glow||DEFGLOW;
     glowMat.uniforms.gc.value.copy(g0).lerp(g1,fo);
+    screenLight.color.copy(glowMat.uniforms.gc.value).lerp(new THREE.Color(0xffffff),0.45);
   }
 
   // atmosphere glow (tinted per scene)
@@ -301,6 +302,8 @@
     vertexShader:'varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:'uniform vec3 gc;uniform float c;uniform float p;varying vec3 vN;void main(){float i=pow(c-dot(vN,vec3(0.,0.,1.)),p);gl_FragColor=vec4(gc,clamp(i,0.,1.));}'});
   const glow=new THREE.Mesh(new THREE.SphereGeometry(Rs,48,48),glowMat); glow.scale.setScalar(1.22); core.add(glow);
+  // bright screen (≈900 nits) casts coloured light on the mall around it
+  const screenLight=new THREE.PointLight(0xffffff,1.5,7,2); screenLight.position.set(0,SY,0); scene.add(screenLight);
 
   // ---- dimension label ----
   const labTex=(function(){const cv=document.createElement('canvas');cv.width=256;cv.height=128;const g=cv.getContext('2d');g.clearRect(0,0,256,128);g.fillStyle='rgba(15,20,32,0.82)';if(g.roundRect){g.beginPath();g.roundRect(10,30,236,68,16);g.fill();}else g.fillRect(10,30,236,68);g.fillStyle='#eaf3ff';g.font='bold 42px "Space Grotesk",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('⌀ 1.2 м',128,64);return new THREE.CanvasTexture(cv);})();
