@@ -24,11 +24,14 @@
   button.on{background:linear-gradient(92deg,rgba(89,176,255,.3),rgba(143,123,255,.3)); border-color:rgba(150,180,255,.65)}
   .hint{position:fixed; left:50%; transform:translateX(-50%); z-index:5; bottom:calc(env(safe-area-inset-bottom,0px) + 72px);
     font-size:12px; color:var(--muted); pointer-events:none; transition:opacity .6s; text-align:center; width:90%}
+  .spec{position:fixed; left:max(14px,env(safe-area-inset-left,0px)); bottom:calc(env(safe-area-inset-bottom,0px) + 78px); z-index:5;
+    font-size:11px; color:var(--muted); pointer-events:none; line-height:1.55; text-shadow:0 1px 6px rgba(0,0,0,.65)}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
 <canvas id="c"></canvas>
-<div class="title"><h1>Сфера · ⌀ 1 м</h1><p id="cap">Фотореалистичная поверхность · как Sphere Las Vegas</p></div>
+<div class="title"><h1>Сфера · ⌀ 1.2 м</h1><p id="cap">Фотореалистичная поверхность · как Sphere Las Vegas</p></div>
+<div class="spec">⌀&nbsp;1.2&nbsp;м · подставка&nbsp;0.5&nbsp;м<br>LED pitch&nbsp;2.5&nbsp;мм · ≈1508×754&nbsp;px (~0.72&nbsp;Мп)</div>
 <div class="hint" id="hint">Один палец — обойти вокруг · два пальца — приблизить (пинч)</div>
 <div class="bar">
   <button id="spin" class="on">⟳ Автооблёт</button>
@@ -52,12 +55,12 @@
   scene.fog=new THREE.Fog(0xc2ccd8, 16, 42);
 
   const camera=new THREE.PerspectiveCamera(50,1,0.1,200);
-  const START_POS=new THREE.Vector3(2.6,1.45,3.5), START_TGT=new THREE.Vector3(0,0.9,0);
+  const START_POS=new THREE.Vector3(3.0,1.75,4.1), START_TGT=new THREE.Vector3(0,1.1,0);
   camera.position.copy(START_POS);
   const controls=new THREE.OrbitControls(camera, renderer.domElement);
   controls.target.copy(START_TGT);
   controls.enableDamping=true; controls.dampingFactor=0.08; controls.enablePan=false;
-  controls.minDistance=1.3; controls.maxDistance=12;
+  controls.minDistance=1.7; controls.maxDistance=15;
   controls.minPolarAngle=0.2; controls.maxPolarAngle=1.5;
   controls.autoRotate=true; controls.autoRotateSpeed=0.7;
 
@@ -200,17 +203,17 @@
   storeFacade( 8.6,-3.5,-Math.PI/2,  "ADIDAS", "#14181f", 0x3fc0b0);
   storeFacade( 8.6, 2.5,-Math.PI/2,  "H&M",    "#b11226", 0xffffff);
 
-  // ---- pedestal ----
-  const PEDH=0.4;
-  const ped=new THREE.Mesh(new THREE.CylinderGeometry(0.33,0.42,PEDH,56),new THREE.MeshStandardMaterial({color:0x242a36,roughness:0.3,metalness:0.7,envMapIntensity:1.2}));
+  // ---- pedestal (0.5 m tall, wider base for the 1.2 m sphere) ----
+  const PEDH=0.5;
+  const ped=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.56,PEDH,56),new THREE.MeshStandardMaterial({color:0x242a36,roughness:0.3,metalness:0.7,envMapIntensity:1.2}));
   ped.position.y=PEDH/2; ped.castShadow=true; scene.add(ped);
-  const plate=new THREE.Mesh(new THREE.CylinderGeometry(0.46,0.46,0.06,56),new THREE.MeshStandardMaterial({color:0x14181f,roughness:0.4,metalness:0.6}));plate.position.y=0.03;plate.castShadow=true;scene.add(plate);
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.022,18,72),new THREE.MeshStandardMaterial({color:0x7fc4ff,emissive:0x7fc4ff,emissiveIntensity:1.4,roughness:0.4}));
+  const plate=new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.62,0.07,56),new THREE.MeshStandardMaterial({color:0x14181f,roughness:0.4,metalness:0.6}));plate.position.y=0.035;plate.castShadow=true;scene.add(plate);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.46,0.026,18,80),new THREE.MeshStandardMaterial({color:0x7fc4ff,emissive:0x7fc4ff,emissiveIntensity:1.4,roughness:0.4}));
   ring.rotation.x=Math.PI/2; ring.position.y=PEDH; scene.add(ring);
-  const ringLight=new THREE.PointLight(0x7fc4ff,1.1,5); ringLight.position.set(0,PEDH+0.15,0); scene.add(ringLight);
+  const ringLight=new THREE.PointLight(0x7fc4ff,1.1,6); ringLight.position.set(0,PEDH+0.18,0); scene.add(ringLight);
 
   // ================= PHOTOREAL SPHERE (real textures straight onto the material) =================
-  const SY=PEDH+0.5, Rs=0.5;
+  const Rs=0.6, SY=PEDH+Rs;  // ⌀ 1.2 m, resting on a 0.5 m pedestal
   const core=new THREE.Group(); core.position.set(0,SY,0); scene.add(core);
   const geo=new THREE.SphereGeometry(Rs,128,128);
 
@@ -266,6 +269,12 @@
   const cloudMat=new THREE.MeshBasicMaterial({map:TX.clouds,transparent:true,opacity:0,depthWrite:false});
   const clouds=new THREE.Mesh(new THREE.SphereGeometry(Rs*1.01,96,96),cloudMat); clouds.renderOrder=3; clouds.visible=false; core.add(clouds);
 
+  // LED pixel grid — pitch 2.5 mm over a ⌀1.2 m sphere ≈ 1504×752 pixels (visible when you zoom in)
+  const gridTile=(function(){const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');g.clearRect(0,0,128,128);g.strokeStyle='rgba(0,0,0,0.5)';g.lineWidth=1;for(let i=0;i<=128;i+=16){g.beginPath();g.moveTo(i+0.5,0);g.lineTo(i+0.5,128);g.stroke();g.beginPath();g.moveTo(0,i+0.5);g.lineTo(128,i+0.5);g.stroke();}return cv;})();
+  const gridTex=new THREE.CanvasTexture(gridTile); gridTex.wrapS=gridTex.wrapT=THREE.RepeatWrapping; gridTex.repeat.set(188,94); gridTex.anisotropy=maxAniso; gridTex.minFilter=THREE.LinearMipmapLinearFilter; gridTex.encoding=THREE.sRGBEncoding;
+  const gridMat=new THREE.MeshBasicMaterial({map:gridTex,transparent:true,opacity:0.14,depthWrite:false});
+  const grid=new THREE.Mesh(new THREE.SphereGeometry(Rs*1.012,128,128),gridMat); grid.renderOrder=4; core.add(grid);
+
   const D=6.5, XF=1.3, n=SCENES.length, TOTAL=n*D;
   let curI=-1, fadeJ=-1;
   const capEl=document.getElementById('cap');
@@ -294,8 +303,8 @@
   const glow=new THREE.Mesh(new THREE.SphereGeometry(Rs,48,48),glowMat); glow.scale.setScalar(1.22); core.add(glow);
 
   // ---- dimension label ----
-  const labTex=(function(){const cv=document.createElement('canvas');cv.width=256;cv.height=128;const g=cv.getContext('2d');g.clearRect(0,0,256,128);g.fillStyle='rgba(15,20,32,0.82)';if(g.roundRect){g.beginPath();g.roundRect(10,30,236,68,16);g.fill();}else g.fillRect(10,30,236,68);g.fillStyle='#eaf3ff';g.font='bold 42px "Space Grotesk",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('⌀ 1 м',128,64);return new THREE.CanvasTexture(cv);})();
-  const label=new THREE.Sprite(new THREE.SpriteMaterial({map:labTex,transparent:true,depthWrite:false}));label.scale.set(0.9,0.45,1);label.position.set(0,SY+0.82,0);scene.add(label);
+  const labTex=(function(){const cv=document.createElement('canvas');cv.width=256;cv.height=128;const g=cv.getContext('2d');g.clearRect(0,0,256,128);g.fillStyle='rgba(15,20,32,0.82)';if(g.roundRect){g.beginPath();g.roundRect(10,30,236,68,16);g.fill();}else g.fillRect(10,30,236,68);g.fillStyle='#eaf3ff';g.font='bold 42px "Space Grotesk",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('⌀ 1.2 м',128,64);return new THREE.CanvasTexture(cv);})();
+  const label=new THREE.Sprite(new THREE.SpriteMaterial({map:labTex,transparent:true,depthWrite:false}));label.scale.set(0.95,0.48,1);label.position.set(0,SY+Rs+0.34,0);scene.add(label);
 
   // ---- UI ----
   const hint=document.getElementById('hint'); let ht=setTimeout(()=>hint.style.opacity=0,6000);
